@@ -56,6 +56,9 @@ def test_static_routes(run):
     for path in ("/font.ttf", "/font-mono.ttf"):
         status, ctype, body = get(path)
         assert ctype == "font/ttf" and len(body) > 10_000
+    for path in ("/font-dyslexic.woff2", "/font-dyslexic-bold.woff2"):
+        status, ctype, body = get(path)
+        assert ctype == "font/woff2" and body[:4] == b"wOF2"
     for path in HDR_PNGS:
         assert get(path)[2] == HDR_PNGS[path]
     with pytest.raises(urllib.error.HTTPError) as e:

@@ -1,6 +1,6 @@
 [project]
 name = "teleprompter-1"
-version = "0.1.0"
+version = "0.2.0"
 readme = "README.md"
 license = "MIT AND OFL-1.1"
 license-files = ["LICENSE", "teleprompter_1/static/fonts/OFL*.txt"]
@@ -8,7 +8,7 @@ authors = [{name = "Daniel Illescas Romero", email = "illescas.daniel@protonmail
 description = "A full-screen browser teleprompter paced word by word, for any script source (Markdown, JSON, CSV or your own)"
 requires-python = ">=3.10"
 dependencies = []
-keywords = ["teleprompter", "autocue", "script", "video", "youtube", "presenter", "reading", "hdr"]
+keywords = ["teleprompter", "dyslexia", "autocue", "script", "video", "youtube", "presenter", "reading", "hdr"]
 classifiers = [
   "Programming Language :: Python :: 3",
   "Programming Language :: Python :: 3.10",

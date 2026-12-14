@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.2.0] - 2026-12-14
+
+- Font selector (and the O key): Auto (Atkinson Hyperlegible Next in Normal, Atkinson Hyperlegible Mono in Focus and
+  Page), Atkinson, Atkinson Mono or OpenDyslexic, used in every mode and remembered in the browser. OpenDyslexic
+  (SIL OFL 1.1) is bundled and only loaded when chosen.
+- Focus and Page measure the words in the chosen font, so proportional fonts keep equal, non-overlapping slots.
+- CSV cells and JSON rows with Windows line breaks are read as plain line breaks.
+
 ## [0.1.0] - 2026-12-14
 
 First release: a full-screen browser teleprompter served on the local network. Word-by-word playback at a chosen

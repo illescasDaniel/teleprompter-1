@@ -20,6 +20,8 @@ FILES = {
     "/index.html": ("index.html", "text/html; charset=utf-8"),
     "/font.ttf": ("fonts/AtkinsonHyperlegibleNext[wght].ttf", "font/ttf"),
     "/font-mono.ttf": ("fonts/AtkinsonHyperlegibleMono[wght].ttf", "font/ttf"),
+    "/font-dyslexic.woff2": ("fonts/OpenDyslexic-Regular.woff2", "font/woff2"),
+    "/font-dyslexic-bold.woff2": ("fonts/OpenDyslexic-Bold.woff2", "font/woff2"),
 }
 
 # HDR punctuation colours: a linear sRGB colour, scaled so its brightest channel reaches HDR_NITS (SDR white is about

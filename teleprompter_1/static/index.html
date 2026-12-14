@@ -85,14 +85,22 @@
     font-weight: 100 900;
     font-display: block;
   }
-  /* focus mode: the current word and ±N around it, monospaced, every word in an equal-width slot at the same size,
-     so nothing moves or resizes as the words change; only the colour marks the current one */
+  @font-face {  /* OpenDyslexic (Abbie Gonzalez, SIL OFL 1.1): only loaded when chosen in the font selector */
+    font-family: "OpenDyslexic"; src: url("/font-dyslexic.woff2") format("woff2"); font-weight: 400; font-display: block;
+  }
+  @font-face {
+    font-family: "OpenDyslexic"; src: url("/font-dyslexic-bold.woff2") format("woff2"); font-weight: 700; font-display: block;
+  }
+  /* the font selector sets --read-font (Normal) and --slot-font (Focus, Page); Auto leaves both unset */
+  #text { font-family: var(--read-font, "Atkinson Hyperlegible Next", system-ui, sans-serif); }
+  /* focus mode: the current word and ±N around it, every word in an equal-width slot at the same size (monospaced by
+     default), so nothing moves or resizes as the words change; only the colour marks the current one */
   #focus { display: none; }
   body.focus #text { display: none; }
   body.focus #stage { overflow: hidden; }
   body.focus #focus {
     display: flex; justify-content: center; align-items: center; height: 100%; overflow: hidden; gap: var(--gap);
-    font-family: "Reader Mono", ui-monospace, "DejaVu Sans Mono", Menlo, Consolas, monospace;
+    font-family: var(--slot-font, "Reader Mono", ui-monospace, "DejaVu Sans Mono", Menlo, Consolas, monospace);
     font-size: var(--big); font-weight: 500; line-height: 1.2;
   }
   #focus .slot {
@@ -148,6 +156,12 @@
       <option value="normal">Normal</option>
       <option value="focus">Focus</option>
       <option value="page">Page</option>
+    </select>
+    <select id="font" title="Font. Auto: Atkinson Hyperlegible in Normal, its monospaced version in Focus and Page (O)" aria-label="Font">
+      <option value="auto">Auto font</option>
+      <option value="atkinson">Atkinson</option>
+      <option value="mono">Atkinson Mono</option>
+      <option value="dyslexic">OpenDyslexic</option>
     </select>
     <select id="ctx" title="Focus: words before and after the current one. Page: words per page (W)" aria-label="Words shown">
       <option value="0">±0 words</option>
@@ -214,18 +228,57 @@ let focusScale = Number(localStorage.getItem("teleprompterFocusScale")) || 1;  /
 let ctxN = Math.min(Math.max(parseInt(localStorage.getItem("teleprompterContext") ?? "1") || 0, 0), 5);  // focus: words each side
 const measureCtx =document.createElement("canvas").getContext("2d");
 
+/* Fonts: Auto = Atkinson Hyperlegible Next in Normal and Atkinson Hyperlegible Mono in Focus/Page; any other choice
+   is used in every mode (Focus/Page measure the words, so a proportional font works there too) */
+const FONTS = {
+  atkinson: '"Atkinson Hyperlegible Next", system-ui, sans-serif',
+  mono: '"Reader Mono", ui-monospace, "DejaVu Sans Mono", Menlo, Consolas, monospace',
+  dyslexic: '"OpenDyslexic", "Atkinson Hyperlegible Next", system-ui, sans-serif',
+};
+let font = FONTS[localStorage.getItem("teleprompterFont")] ? localStorage.getItem("teleprompterFont") : "auto";
+
+function loadFont(f) {  // both weights in use (500 text, 700 punctuation), so the fit is measured with the real font
+  const fam = f === "auto" ? FONTS.atkinson + ", " + FONTS.mono : FONTS[f];
+  return Promise.all([document.fonts.load(`500 40px ${fam}`), document.fonts.load(`700 40px ${fam}`),
+    ...(f === "auto" ? [document.fonts.load(`500 40px ${FONTS.mono}`)] : [])]).catch(() => {});
+}
+
+function applyFont() {
+  const root = document.documentElement.style;
+  if (font === "auto") { root.removeProperty("--read-font"); root.removeProperty("--slot-font"); }
+  else { root.setProperty("--read-font", FONTS[font]); root.setProperty("--slot-font", FONTS[font]); }
+  $("font").value = font;
+}
+
+function setFont(f) {
+  font = FONTS[f] ? f : "auto";
+  localStorage.setItem("teleprompterFont", font);
+  applyFont();
+  loadFont(font).then(() => { layout(); paint(); });
+}
+
+function wordEm(word, family) {  // width in em: the word at weight 500 plus its big bold punctuation (PUNCT_SCALE em)
+  const { body, tail } = punctParts(word);
+  measureCtx.font = `500 100px ${family}`;
+  let w = measureCtx.measureText(body + tail.filter(t => !t.cls).map(t => t.ch).join("")).width;
+  measureCtx.font = `700 ${100 * PUNCT_SCALE}px ${family}`;
+  for (const t of tail) if (t.cls) w += measureCtx.measureText(t.ch).width;
+  return w / 100;
+}
+
 function layoutFocus() {
-  // one size and one slot width per row: every slot is as wide as the row's longest word (monospaced, so in characters),
-  // and the 2N+1 slots plus 1ch gaps fill the width; nothing changes size or moves from word to word
+  // one size and one slot width per row: every slot is as wide as the row's widest word (measured in the slot font,
+  // +2 % for rounding), and the 2N+1 slots plus 1ch gaps fill the width; nothing changes size or moves between words
   const f = $("focus"), w = stage.clientWidth - 2 * parseFloat(getComputedStyle(stage).paddingLeft), h = stage.clientHeight;
-  measureCtx.font = `500 100px ${getComputedStyle(f).fontFamily}`;
-  const chRatio = measureCtx.measureText("0000000000").width / 1000;  // 1ch per px of font size
-  const longest = Math.max(1, ...words.map(x => punctWidth(x.el.textContent)));
-  const slots = 2 * ctxN + 1, chars = slots * longest + (slots - 1);
-  const auto = Math.min(h * 0.5, (w * 0.98) / (chars * chRatio));
+  const family = getComputedStyle(f).fontFamily;
+  measureCtx.font = `500 100px ${family}`;
+  const gap = measureCtx.measureText("0").width / 100;  // 1ch in em
+  const longest = 1.02 * Math.max(0.6, ...words.map(x => wordEm(x.el.textContent, family)));
+  const slots = 2 * ctxN + 1;
+  const auto = Math.min(h * 0.5, (w * 0.98) / (slots * longest + (slots - 1) * gap));
   const big = Math.max(12, Math.floor(auto * focusScale));
   f.style.setProperty("--big", big + "px");
-  f.style.setProperty("--slot", longest + "ch");
+  f.style.setProperty("--slot", longest + "em");
   f.style.setProperty("--gap", "1ch");
   $("fit").classList.toggle("on", focusScale === 1);
   current = big;
@@ -432,10 +485,6 @@ function punctParts(word) {  // trailing punctuation, looking through closing qu
   return { body: m[1], tail: [...m[2]].map(ch => ({ ch, cls: ch === "," ? "pc" : /[;:]/.test(ch) ? "pk" : /[.!?…]/.test(ch) ? "ps" : "" })) };
 }
 
-function punctWidth(word) {  // in ch: the big punctuation is PUNCT_SCALE characters wide
-  const { body, tail } = punctParts(word);
-  return [...body].length + tail.reduce((a, t) => a + (t.cls ? PUNCT_SCALE : 1), 0);
-}
 
 function punctuated(word) {  // focus mode: the word with its trailing punctuation big and coloured
   const { body, tail } = punctParts(word);
@@ -665,7 +714,8 @@ $("focus").addEventListener("click", e => {  // the current word plays/pauses, a
   const i = Number(s.dataset.i);
   if (i === wi) togglePlay(); else if (words[i]) requestPlay(i);
 });
-setWpm(wpm); setCont(cont); applyMode();
+setWpm(wpm); setCont(cont); applyMode(); applyFont();
+$("font").onchange = e => setFont(e.target.value);
 function toggleFull() {
   if (document.fullscreenElement) document.exitFullscreen();
   else document.documentElement.requestFullscreen?.();
@@ -688,6 +738,7 @@ document.addEventListener("keydown", e => {
   else if (k === "m" || k === "M") setMode(MODES[(MODES.indexOf(mode) + 1) % MODES.length]);
   else if (k === "p" || k === "P") togglePlay();
   else if (k === "w" || k === "W") setCtx(ctxN >= 5 ? 0 : ctxN + 1);
+  else if (k === "o" || k === "O") { const ks = ["auto", ...Object.keys(FONTS)]; setFont(ks[(ks.indexOf(font) + 1) % ks.length]); }
   else if (k === "r" || k === "R") requestPlay(0);
   else if (k === "t" || k === "T") setCountdown(CD_CHOICES[(CD_CHOICES.indexOf(cdSecs) + 1) % CD_CHOICES.length]);
   else if (k === "Escape") resetPlayback();  // in full screen the browser takes Esc to exit it; use the button there
@@ -708,7 +759,7 @@ stage.addEventListener("touchend", e => {
 });
 
 new ResizeObserver(() => layout()).observe(stage);
-Promise.all([document.fonts.load('500 40px "Atkinson Hyperlegible Next"'), document.fonts.load('500 40px "Reader Mono"')])
+Promise.all([document.fonts.load('500 40px "Atkinson Hyperlegible Next"'), document.fonts.load('500 40px "Reader Mono"'), loadFont(font)])
   .catch(() => {})
   .then(() => { load(); setInterval(load, 2000); });
 </script>

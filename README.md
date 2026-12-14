@@ -74,8 +74,12 @@ in [examples/sqlite_source.py](examples/sqlite_source.py), and the row format is
 <p align="center"><img src="assets/focus.png" width="720" alt="Focus mode: three equal monospaced slots, 'war,' with a big orange comma, the current word 'testing' filling up in a gold box, and 'whether'"></p>
 
 - **Normal**: the whole row, sized to fit the screen (or your own size with A− / A+).
-- **Focus**: the current word in the middle and ±N words around it, monospaced in equal slots, so nothing moves.
+- **Focus**: the current word in the middle and ±N words around it, in equal slots (monospaced by default), so
+  nothing moves.
 - **Page**: groups of 2N+1 words that stay put while the highlight moves.
+
+The font selector (or **O**) switches between Auto (Atkinson Hyperlegible in Normal, its monospaced version in
+Focus and Page), Atkinson, Atkinson Mono and [OpenDyslexic](https://opendyslexic.org), in every mode.
 
 Punctuation is big and coloured so the pauses stand out: commas orange, `;` and `:` blue, sentence ends red. On an
 HDR screen those colours are brighter than white. Speed, mode, countdown and the other settings are saved in the
@@ -100,6 +104,7 @@ page itself was checked by hand in Chromium; the screenshots come from `scripts/
 
 ## License
 
-MIT, see [LICENSE](LICENSE). The bundled fonts are [Atkinson Hyperlegible Next and Mono](https://www.brailleinstitute.org/freefont/)
-by the Braille Institute, under the SIL Open Font License 1.1
-([OFL.txt](teleprompter_1/static/fonts/OFL.txt), [OFL-Mono.txt](teleprompter_1/static/fonts/OFL-Mono.txt)).
+MIT, see [LICENSE](LICENSE). The bundled fonts are under the SIL Open Font License 1.1:
+[Atkinson Hyperlegible Next and Mono](https://www.brailleinstitute.org/freefont/) by the Braille Institute
+([OFL.txt](teleprompter_1/static/fonts/OFL.txt), [OFL-Mono.txt](teleprompter_1/static/fonts/OFL-Mono.txt)) and
+[OpenDyslexic](https://opendyslexic.org) by Abbie Gonzalez ([OFL-OpenDyslexic.txt](teleprompter_1/static/fonts/OFL-OpenDyslexic.txt)).

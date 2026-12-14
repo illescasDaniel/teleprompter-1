@@ -17,6 +17,7 @@ text shows how far into the row playback is, and the clock shows elapsed / estim
 | C | Continue: when a row ends, keep playing the next one |
 | T | Cycle the countdown: none, 3, 5 (default), 10, 15, 20, 30 s |
 | M | Cycle the mode: Normal, Focus, Page |
+| O | Cycle the font: Auto, Atkinson, Atkinson Mono, OpenDyslexic |
 | W | Words around the current one in Focus (±0 to ±5); words per page in Page (1 to 11) |
 | + / − / 0 | Bigger / smaller text / back to the size that fits the screen |
 | F | Full screen (in full screen the browser takes Esc; use the Reset button there) |
@@ -35,6 +36,12 @@ average, while "a" is about 0.4 beat and "Desktop" about 1.5. Punctuation then a
 The current word fills up like a glass over the time it should be said, and stays full during the pause after it.
 The speed can change while playing; it applies from the current moment.
 
+## Fonts
+
+Auto uses Atkinson Hyperlegible Next in Normal and Atkinson Hyperlegible Mono in Focus and Page. Any other choice is
+used in every mode; Focus and Page measure each word in that font, so every slot is as wide as the row's widest word
+even with a proportional font. OpenDyslexic has wide letter spacing by design, so it fits less text per screen.
+
 ## Live edits
 
 The page asks the server for the script every 2 seconds. When it changed, the page stays on the same row (matched by
@@ -43,5 +50,5 @@ The row number is in the address (`#12`), so a reload stays on it.
 
 ## Settings kept in the browser
 
-Speed, mode, words around, countdown, Continue and the Focus size are saved in the browser's local storage, per
+Speed, mode, font, words around, countdown, Continue and the Focus size are saved in the browser's local storage, per
 address; the Normal size (when set by hand) lasts for the tab.
