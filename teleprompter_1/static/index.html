@@ -320,8 +320,20 @@ function punctOverhang() {
   return [up / fs, down / fs];
 }
 
+/* Line height that scales with the font's content area (ascent + descent): an inline highlight (the glass) covers the
+   whole content area, so a tall font such as OpenDyslexic (~1.82 em, against ~1.30 for Atkinson) needs taller lines
+   or the glass and the big punctuation run into the lines above and below. LINE_HEIGHT is the approved spacing for
+   Atkinson, whose content area is LINE_REF_AREA; other fonts get the same proportion, never less. */
+const LINE_HEIGHT = 1.32, LINE_REF_AREA = 1.30;
+function lineHeightFor(family) {
+  measureCtx.font = `500 100px ${family}`;
+  const m = measureCtx.measureText("Hg"), area = (m.fontBoundingBoxAscent + m.fontBoundingBoxDescent) / 100;
+  return area > 0 ? Math.max(LINE_HEIGHT, +(LINE_HEIGHT * area / LINE_REF_AREA).toFixed(3)) : LINE_HEIGHT;
+}
+
 function layout() {
   if (mode !== "normal") return layoutFocus();
+  text.style.lineHeight = lineHeightFor(getComputedStyle(text).fontFamily);
   stage.classList.toggle("manual", !!manual);
   $("fit").classList.toggle("on", !manual);
   let pad = [0, 0];

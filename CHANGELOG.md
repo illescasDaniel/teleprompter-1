@@ -1,5 +1,10 @@
 # Changelog
 
+## [0.2.1] - 2026-12-14
+
+- Normal mode: the line height now scales with the font's ascent + descent, so with a tall font such as OpenDyslexic
+  the current-word glass and the big punctuation no longer overlap the lines above and below. Atkinson keeps its 1.32.
+
 ## [0.2.0] - 2026-12-14
 
 - Font selector (and the O key): Auto (Atkinson Hyperlegible Next in Normal, Atkinson Hyperlegible Mono in Focus and
