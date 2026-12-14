@@ -11,7 +11,6 @@ from teleprompter_1 import make_server, source_for
 
 ROOT = Path(__file__).resolve().parent.parent
 SHOTS = [  # file, mode, words each side, row (1-based), word to pause on, fraction of that word said
-    ("normal.png", "normal", 1, 2, 24, 0.55),
     ("focus.png", "focus", 1, 2, 9, 0.4),
 ]
 

@@ -16,7 +16,7 @@ its time, so you can see how long to hold it. The script can come from **any sou
 file, or a few lines of Python of your own (a spreadsheet, a database, an API). Save the file and the open page
 updates in place. No dependencies beyond Python.
 
-<p align="center"><img src="assets/normal.png" width="720" alt="Normal mode: the whole paragraph, already-read words dimmed, the current word 'We' in a gold box half filled with yellow, commas in orange and full stops in red"></p>
+<p align="center"><img src="assets/normal.gif" width="720" alt="Normal mode playing at 150 wpm: the current word in a gold box fills up with yellow over the time it takes to say, read words dim behind it, commas in orange and full stops in red"></p>
 
 ## How it works
 
@@ -100,7 +100,8 @@ uv run pytest -q
 ```
 
 They cover the built-in sources, custom source loading, the examples, the HTTP routes and the HDR PNG encoding. The
-page itself was checked by hand in Chromium; the screenshots come from `scripts/screenshots.py`.
+page itself was checked by hand in Chromium; the screenshots come from `scripts/screenshots.py`
+and the Normal-mode GIF from `scripts/demo_video.py` (README tools only: not in the wheel, not run by the app or the tests).
 
 ## License
 
