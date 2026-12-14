@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 860 200" role="img" aria-labelledby="t d" font-family="system-ui, sans-serif">
+  <title id="t">How teleprompter-1 works</title>
+  <desc id="d">A source (a Markdown, text, JSON or CSV file, or your own Python class) gives rows to the teleprompter-1 server, which serves the page on the local network; a phone, tablet or laptop shows it full screen and polls every 2 seconds, so saved edits appear in place.</desc>
+  <style>
+    .box { fill: #f4ead5; stroke: #6b5d45; stroke-width: 2; }
+    .h { font-size: 17px; font-weight: 700; fill: #1c1812; }
+    .s { font-size: 13px; fill: #6b5d45; }
+    .a { stroke: #6b5d45; stroke-width: 2; fill: none; marker-end: url(#arrow); }
+  </style>
+  <defs><marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto">
+    <path d="M0 0L10 5L0 10z" fill="#6b5d45"/></marker></defs>
+  <rect class="box" x="10" y="30" width="240" height="140" rx="14"/>
+  <text class="h" x="30" y="62">Source</text>
+  <text class="s" x="30" y="88">script.md / .txt / .json / .csv</text>
+  <text class="s" x="30" y="110">or your own class:</text>
+  <text class="s" x="30" y="130">load() → Script(rows)</text>
+  <text class="s" x="30" y="150">version() (optional)</text>
+  <path class="a" d="M252 100H318"/>
+  <rect class="box" x="320" y="30" width="230" height="140" rx="14"/>
+  <text class="h" x="340" y="62">teleprompter-1</text>
+  <text class="s" x="340" y="88">HTTP server (stdlib only)</text>
+  <text class="s" x="340" y="110">/api/script: rows as JSON</text>
+  <text class="s" x="340" y="130">the page, fonts and</text>
+  <text class="s" x="340" y="150">HDR punctuation images</text>
+  <path class="a" d="M552 100H618"/>
+  <rect class="box" x="620" y="30" width="230" height="140" rx="14"/>
+  <text class="h" x="640" y="62">Any browser</text>
+  <text class="s" x="640" y="88">phone, tablet, laptop</text>
+  <text class="s" x="640" y="110">on the local network</text>
+  <text class="s" x="640" y="130">polls every 2 s: edits</text>
+  <text class="s" x="640" y="150">show up in place</text>
+</svg>

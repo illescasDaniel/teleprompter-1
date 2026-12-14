@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" role="img" aria-labelledby="t d">
+  <title id="t">teleprompter-1</title>
+  <desc id="d">A cream screen with two lines of text; the current word is a gold-outlined box filling up with yellow from the bottom, with a red full stop after it.</desc>
+  <rect x="4" y="12" width="120" height="104" rx="16" fill="#f4ead5" stroke="#1c1812" stroke-width="6"/>
+  <rect x="20" y="34" width="34" height="10" rx="5" fill="#a8977a"/>
+  <rect x="60" y="34" width="46" height="10" rx="5" fill="#a8977a"/>
+  <rect x="20" y="58" width="56" height="34" rx="7" fill="#fff6d6"/>
+  <path d="M20 74h56v11a7 7 0 0 1-7 7H27a7 7 0 0 1-7-7z" fill="#ffd65a"/>
+  <rect x="20" y="58" width="56" height="34" rx="7" fill="none" stroke="#c99a1e" stroke-width="4"/>
+  <rect x="30" y="70" width="36" height="10" rx="5" fill="#1c1812"/>
+  <circle cx="90" cy="84" r="7" fill="#c8261b"/>
+</svg>

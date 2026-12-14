@@ -36,4 +36,4 @@ build-backend = "hatchling.build"
 packages = ["teleprompter_1"]
 
 [tool.hatch.build.targets.sdist]
-exclude = ["/.github", "/docs/assets/*.png"]
+exclude = ["/.github", "/assets/*.png"]

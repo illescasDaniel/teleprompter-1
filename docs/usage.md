@@ -1,0 +1,47 @@
+# Using the page
+
+One row of the script per screen. The header shows the row number, the row's heading and its tag; the bar under the
+text shows how far into the row playback is, and the clock shows elapsed / estimated time at the current speed.
+
+## Keys
+
+| Key | Action |
+|---|---|
+| → Space Enter PageDown, swipe left | Next row |
+| ← Backspace PageUp, swipe right | Previous row |
+| Home / End | First / last row |
+| P | Play / pause (Play waits for the countdown first) |
+| R | Play the row from its first word |
+| Esc, ↺ Reset | Stop and go back to the row's first word |
+| ] or ↑ / [ or ↓ | Faster / slower (10 words per minute; 60 to 300, default 150) |
+| C | Continue: when a row ends, keep playing the next one |
+| T | Cycle the countdown: none, 3, 5 (default), 10, 15, 20, 30 s |
+| M | Cycle the mode: Normal, Focus, Page |
+| W | Words around the current one in Focus (±0 to ±5); words per page in Page (1 to 11) |
+| + / − / 0 | Bigger / smaller text / back to the size that fits the screen |
+| F | Full screen (in full screen the browser takes Esc; use the Reset button there) |
+
+Click a word to play from it; in Focus and Page, clicking the current word plays or pauses.
+
+## Timing
+
+Time is counted in beats: one beat is one average word at the chosen speed (60 / wpm seconds). Each word lasts in
+proportion to how long it takes to say: its syllables (numbers by digits, acronyms such as "API" by letters), a little
+more per extra consonant, and short function words ("a", "the", "of") about half as long. This is scaled so that the
+average word of a 13k-word sample of English scripts is one beat, so the speed and the row clock stay true on
+average, while "a" is about 0.4 beat and "Desktop" about 1.5. Punctuation then adds a pause: comma 0.55 beat,
+`;` and `:` 0.8, a dash 0.6, a sentence end 1.3, an ellipsis 1.7, a line break 1.0, a blank line 1.8.
+
+The current word fills up like a glass over the time it should be said, and stays full during the pause after it.
+The speed can change while playing; it applies from the current moment.
+
+## Live edits
+
+The page asks the server for the script every 2 seconds. When it changed, the page stays on the same row (matched by
+the row's `ref`, see [sources.md](sources.md)); playback goes on unless the text of the current row itself changed.
+The row number is in the address (`#12`), so a reload stays on it.
+
+## Settings kept in the browser
+
+Speed, mode, words around, countdown, Continue and the Focus size are saved in the browser's local storage, per
+address; the Normal size (when set by hand) lasts for the tab.
