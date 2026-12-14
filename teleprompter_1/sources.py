@@ -137,13 +137,17 @@ class TextSource(FileSource):
         return parse_text(self.path.read_text(encoding="utf-8"), self.title, markdown=md)
 
 
+def _nl(s: str) -> str:  # Windows and old Mac line breaks -> \n
+    return s.replace("\r\n", "\n").replace("\r", "\n")
+
+
 def _row(obj: Any, ref: Ref) -> Row:
     if isinstance(obj, str):
-        return Row(text=obj, ref=ref)
+        return Row(text=_nl(obj), ref=ref)
     if not isinstance(obj, dict) or not isinstance(obj.get("text"), str):
         raise ValueError(f"row {ref}: expected a string or an object with a 'text' string, got {obj!r}")
     r = obj.get("ref", ref)
-    return Row(text=obj["text"], heading=str(obj.get("heading") or ""), tag=str(obj.get("tag") or ""),
+    return Row(text=_nl(obj["text"]), heading=str(obj.get("heading") or ""), tag=str(obj.get("tag") or ""),
                ref=r if isinstance(r, (str, int)) and not isinstance(r, bool) else ref)
 
 
@@ -176,7 +180,7 @@ class CsvSource(FileSource):
 
             def cell(r: list[str], name: str) -> str:
                 i = col.get(name)
-                return r[i].strip() if i is not None and i < len(r) else ""
+                return _nl(r[i]).strip() if i is not None and i < len(r) else ""
 
             rows = []
             for n, r in enumerate(reader, start=2):

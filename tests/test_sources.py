@@ -108,3 +108,12 @@ def test_markdown_joins_wrapped_lines():
     s = parse_text("A\nb\n\nc\n---\nd", markdown=True)
     assert texts(s) == ["A b\n\nc", "d"]
     assert texts(parse_text("A\nb")) == ["A\nb"]
+
+
+def test_crlf_inside_cells_and_json(tmp_path):
+    p = tmp_path / "s.csv"
+    p.write_bytes(b'text\r\n"a\r\nb"\r\n')
+    assert texts(source_for(p).load()) == ["a\nb"]
+    j = tmp_path / "s.json"
+    j.write_text('["x\\r\\ny", {"text": "z\\rw"}]')
+    assert texts(source_for(j).load()) == ["x\ny", "z\nw"]
