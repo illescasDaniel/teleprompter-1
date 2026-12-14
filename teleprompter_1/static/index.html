@@ -1,0 +1,692 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Teleprompter</title>
+<style>
+  @font-face {
+    font-family: "Atkinson Hyperlegible Next";
+    src: url("/font.ttf") format("truetype");
+    font-weight: 200 800;
+    font-display: block;
+  }
+  :root {
+    --bg: #f4ead5;      /* warm cream: no glare, not pure white */
+    --ink: #1c1812;     /* warm near-black: ~15:1 contrast on --bg */
+    --muted: #6b5d45;   /* labels and controls: ~5.6:1 on --bg */
+    --line: #e2d3b3;
+    --btn: #eadcbd;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--ink); }
+  body {
+    font-family: "Atkinson Hyperlegible Next", system-ui, sans-serif;
+    display: flex; flex-direction: column; height: 100dvh; overflow: hidden;
+    -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility;
+  }
+  header {
+    flex: none; display: flex; gap: 1rem; align-items: baseline;
+    padding: .55rem 2.5vw .45rem; font-size: 1.05rem; color: var(--muted);
+    border-bottom: 1px solid var(--line); white-space: nowrap; overflow: hidden;
+  }
+  header .pos { font-weight: 700; font-variant-numeric: tabular-nums; }
+  header .where { overflow: hidden; text-overflow: ellipsis; }
+  header .tag { margin-left: auto; font-size: .9rem; text-transform: uppercase; letter-spacing: .08em; }
+  #stage { flex: 1; min-height: 0; overflow: hidden; padding: 1.2vh 3.5vw; }
+  #stage.manual { overflow-y: auto; }
+  #text {
+    margin: 0; font-weight: 500; line-height: 1.32; letter-spacing: .005em;
+    white-space: pre-wrap; overflow-wrap: normal; hyphens: none;
+  }
+  /* auto-fit measures overflow, so words must not break there; a manual size may be wider than the screen */
+  #stage.manual #text { overflow-wrap: break-word; }
+  #text.empty { color: var(--muted); }
+  nav {
+    flex: none; display: flex; align-items: center; justify-content: space-between; gap: .6rem;
+    padding: .4rem 1rem calc(.4rem + env(safe-area-inset-bottom));
+    border-top: 1px solid var(--line);
+  }
+  nav .mid { display: flex; align-items: center; gap: .5rem; }
+  button {
+    font: inherit; color: var(--ink); background: var(--btn); border: 1px solid var(--line);
+    border-radius: .6rem; padding: .35rem .9rem; font-size: 1.1rem; font-weight: 600; cursor: pointer;
+    touch-action: manipulation;
+  }
+  button:hover { border-color: var(--muted); }
+  button:disabled { opacity: .35; cursor: default; }
+  button.arrow { font-size: 1.7rem; line-height: 1; padding: .3rem 2.2rem; }
+  #size { min-width: 7.5em; text-align: center; color: var(--muted); font-variant-numeric: tabular-nums; }
+  #fit.on { background: var(--ink); color: var(--bg); }
+  #err { color: #8a2a12; font-size: .95rem; }
+  @media (max-width: 900px) { button.arrow { padding: .3rem 1rem; } }
+  nav .mid { flex: 1; flex-wrap: wrap; justify-content: center; row-gap: .35rem; }
+  .group { display: flex; align-items: center; gap: .35rem; }
+  #play { min-width: 5.4em; }
+  #play.on, #cont.on { background: var(--ink); color: var(--bg); }
+  #wpm { min-width: 5.6em; text-align: center; color: var(--muted); font-variant-numeric: tabular-nums; }
+  #clock { min-width: 6.5em; color: var(--muted); font-variant-numeric: tabular-nums; }
+  /* playback highlight: colours only, never weight/padding/spacing, so the auto-fit size does not change */
+  #text .w { cursor: pointer; border-radius: .12em; transition: color .12s, background-color .12s; }
+  #text.playing .w.done { color: #a8977a; }
+  /* the current word is a glass that fills from the bottom while it should be said (--fill 0..100%, set by setFill());
+     during the pause after it the glass stays full. Background and shadow only, so nothing changes size */
+  #text .w.now, #focus .slot.now {
+    color: var(--ink); background: linear-gradient(to top, #ffd65a var(--fill, 0%), #fff6d6 var(--fill, 0%));
+    box-shadow: 0 0 0 .08em #c99a1e;
+  }
+  select {
+    font: inherit; font-size: 1.1rem; font-weight: 600; color: var(--ink); background: var(--btn);
+    border: 1px solid var(--line); border-radius: .6rem; padding: .35rem .5rem; cursor: pointer;
+  }
+  @font-face {
+    font-family: "Reader Mono";
+    src: url("/font-mono.ttf") format("truetype");
+    font-weight: 100 900;
+    font-display: block;
+  }
+  /* focus mode: the current word and ±N around it, monospaced, every word in an equal-width slot at the same size,
+     so nothing moves or resizes as the words change; only the colour marks the current one */
+  #focus { display: none; }
+  body.focus #text { display: none; }
+  body.focus #stage { overflow: hidden; }
+  body.focus #focus {
+    display: flex; justify-content: center; align-items: center; height: 100%; overflow: hidden; gap: var(--gap);
+    font-family: "Reader Mono", ui-monospace, "DejaVu Sans Mono", Menlo, Consolas, monospace;
+    font-size: var(--big); font-weight: 500; line-height: 1.2;
+  }
+  #focus .slot {
+    flex: none; width: var(--slot); text-align: center; white-space: pre; overflow: visible;  /* width is exact; big punctuation may hang below */
+    color: #a8977a; cursor: pointer; border-radius: .12em;
+  }
+  /* punctuation (Normal, Focus and Page), so the pauses are visible: twice the size (line-height 0, so the line does not grow;
+     PUNCT_SCALE in the script must match), commas orange, ; and : blue, sentence ends red */
+  :is(#focus, #text) :is(.pc, .pk, .ps) { font-size: 2em; line-height: 0; font-weight: 700; }
+  /* HDR: each mark is filled with a tiny HDR PNG (PQ / BT.2020, served by serve.py at /hdr/<name>.png) through
+     background-clip: text, so on an HDR screen it is brighter than SDR white; the same colour as background-color is
+     the fallback if the image is missing, and an SDR screen shows the image tone-mapped */
+  :is(#focus, #text) :is(.pc, .pk, .ps) {
+    -webkit-text-fill-color: transparent; -webkit-background-clip: text; background-clip: text;
+    background-repeat: no-repeat; background-size: 100% 100%; dynamic-range-limit: no-limit;
+  }
+  :is(#focus, #text) .pc { color: #d9730d; background-color: #d9730d; background-image: url("/hdr/comma.png"); }
+  :is(#focus, #text) .pk { color: #1f6fd1; background-color: #1f6fd1; background-image: url("/hdr/colon.png"); }
+  :is(#focus, #text) .ps { color: #c8261b; background-color: #c8261b; background-image: url("/hdr/stop.png"); }
+  body:not(.focus) #ctx { display: none; }
+  /* countdown before playback: a big number over the text */
+  #stage { position: relative; }
+  #count {
+    display: none; position: absolute; inset: 0; z-index: 2; align-items: center; justify-content: center;
+    background: rgba(244, 234, 213, .82); font-size: min(55vh, 40vw); font-weight: 700; line-height: 1;
+    font-variant-numeric: tabular-nums; color: var(--ink); pointer-events: none;
+  }
+  #count.on { display: flex; }
+  #play.count { background: #c8261b; color: var(--bg); }
+  #progress { flex: none; height: 4px; background: var(--line); }
+  #progress div { height: 100%; width: 0; background: var(--muted); }
+</style>
+</head>
+<body>
+<header>
+  <span class="pos" id="pos">–</span>
+  <span class="where" id="where">Loading…</span>
+  <span class="tag" id="tag"></span>
+</header>
+<main id="stage"><p id="text"></p>
+  <div id="focus" aria-live="off"></div>
+  <div id="count" aria-live="assertive"></div>
+</main>
+<div id="progress"><div id="bar"></div></div>
+<nav>
+  <button class="arrow" id="prev" title="Previous row (←, PageUp)" aria-label="Previous row">&#9664;</button>
+  <div class="mid">
+    <button id="smaller" title="Smaller text (−)" aria-label="Smaller text">A−</button>
+    <span id="size"></span>
+    <button id="bigger" title="Bigger text (+)" aria-label="Bigger text">A+</button>
+    <button id="fit" title="Largest size that fits the screen (0)">Fit</button>
+    <select id="mode" title="Normal: the whole row. Focus: the current word in the middle, ±N around it. Page: groups of words that stay put while the highlight moves (M)" aria-label="Reading mode">
+      <option value="normal">Normal</option>
+      <option value="focus">Focus</option>
+      <option value="page">Page</option>
+    </select>
+    <select id="ctx" title="Focus: words before and after the current one. Page: words per page (W)" aria-label="Words shown">
+      <option value="0">±0 words</option>
+      <option value="1">±1 word</option>
+      <option value="2">±2 words</option>
+      <option value="3">±3 words</option>
+      <option value="4">±4 words</option>
+      <option value="5">±5 words</option>
+    </select>
+    <button id="full" title="Full screen (F)">Full screen</button>
+    <span class="group">
+      <button id="play" title="Play / pause the word highlight (P). Click a word to start from it.">&#9654; Play</button>
+      <select id="cd" title="Countdown before Play starts (T cycles)" aria-label="Countdown before playback">
+        <option value="0">No countdown</option>
+        <option value="3">3 s</option>
+        <option value="5">5 s</option>
+        <option value="10">10 s</option>
+        <option value="15">15 s</option>
+        <option value="20">20 s</option>
+        <option value="30">30 s</option>
+      </select>
+      <button id="reset"title="Reset: stop and go back to the first word of this row; Play starts from there (Esc)">&#8634; Reset</button>
+      <button id="slower" title="Slower ([ or ↓)" aria-label="Slower">−</button>
+      <span id="wpm"></span>
+      <button id="faster" title="Faster (] or ↑)" aria-label="Faster">+</button>
+      <button id="cont" title="When a row ends, keep playing the next one (C)">Continue</button>
+      <span id="clock"></span>
+    </span>
+    <span id="err"></span>
+  </div>
+  <button class="arrow" id="next" title="Next row (→, Space, PageDown)" aria-label="Next row">&#9654;</button>
+</nav>
+<script>
+const $ = id => document.getElementById(id);
+for (const k of ["Mode", "FocusScale", "Context", "Wpm", "Continue", "Countdown"]) {  // settings saved under the old name
+  const old = localStorage.getItem("scriptReader" + k);
+  if (old !== null && localStorage.getItem("teleprompter" + k) === null) localStorage.setItem("teleprompter" + k, old);
+}
+const stage = $("stage"), text = $("text");
+let rows = [], idx = 0, version = null;
+let manual = Number(sessionStorage.getItem("teleprompterSize")) || 0;  // 0 = auto fit
+let current = 0;
+
+function fits() {
+  return text.scrollHeight <= stage.clientHeight - parseFloat(getComputedStyle(stage).paddingTop) * 2
+      && text.scrollWidth <= text.clientWidth + 1;
+}
+
+function fit() {
+  let lo = 12, hi = 640;
+  text.style.fontSize = hi + "px";
+  if (fits()) { lo = hi; }
+  while (hi - lo > 1) {
+    const mid = (lo + hi) >> 1;
+    text.style.fontSize = mid + "px";
+    if (fits()) lo = mid; else hi = mid;
+  }
+  return lo;
+}
+
+const MODES = ["normal", "focus", "page"];
+let mode = MODES.includes(localStorage.getItem("teleprompterMode")) ? localStorage.getItem("teleprompterMode") : "normal";
+let focusScale = Number(localStorage.getItem("teleprompterFocusScale")) || 1;  // A-/A+ in focus mode
+let ctxN = Math.min(Math.max(parseInt(localStorage.getItem("teleprompterContext") ?? "1") || 0, 0), 5);  // focus: words each side
+const measureCtx =document.createElement("canvas").getContext("2d");
+
+function layoutFocus() {
+  // one size and one slot width per row: every slot is as wide as the row's longest word (monospaced, so in characters),
+  // and the 2N+1 slots plus 1ch gaps fill the width; nothing changes size or moves from word to word
+  const f = $("focus"), w = stage.clientWidth - 2 * parseFloat(getComputedStyle(stage).paddingLeft), h = stage.clientHeight;
+  measureCtx.font = `500 100px ${getComputedStyle(f).fontFamily}`;
+  const chRatio = measureCtx.measureText("0000000000").width / 1000;  // 1ch per px of font size
+  const longest = Math.max(1, ...words.map(x => punctWidth(x.el.textContent)));
+  const slots = 2 * ctxN + 1, chars = slots * longest + (slots - 1);
+  const auto = Math.min(h * 0.5, (w * 0.98) / (chars * chRatio));
+  const big = Math.max(12, Math.floor(auto * focusScale));
+  f.style.setProperty("--big", big + "px");
+  f.style.setProperty("--slot", longest + "ch");
+  f.style.setProperty("--gap", "1ch");
+  $("fit").classList.toggle("on", focusScale === 1);
+  current = big;
+  $("size").textContent = (focusScale === 1 ? (mode === "page" ? "Page · " : "Focus · ") : "") + big + " px";
+}
+
+function applyMode() {  // Focus and Page share the slot view (body.focus); the ±N selector reads as words per page in Page
+  document.body.classList.toggle("focus", mode !== "normal");
+  document.body.classList.toggle("page", mode === "page");
+  $("mode").value = mode;
+  for (const o of $("ctx").options) {
+    const n = Number(o.value);
+    o.textContent = mode === "page" ? `${2 * n + 1} per page` : `±${n} word${n === 1 ? "" : "s"}`;
+  }
+}
+
+function setMode(m) {
+  mode = MODES.includes(m) ? m : "normal";
+  localStorage.setItem("teleprompterMode", mode);
+  applyMode();
+  layout(); paint();
+}
+
+function layout() {
+  if (mode !== "normal") return layoutFocus();
+  stage.classList.toggle("manual", !!manual);
+  $("fit").classList.toggle("on", !manual);
+  if (manual) { current = manual; text.style.fontSize = manual + "px"; }
+  else current = fit();
+  text.style.fontSize = current + "px";
+  $("size").textContent = (manual ? "" : "Auto · ") + current + " px";
+}
+
+function header() {
+  const r = rows[idx];
+  $("pos").textContent = `${idx + 1} / ${rows.length}`;
+  $("where").textContent = r.heading || "";
+  $("tag").textContent = r.tag || "";
+  $("prev").disabled = idx === 0;
+  $("next").disabled = idx === rows.length - 1;
+  history.replaceState(null, "", "#" + (idx + 1));
+}
+
+function show(scroll = true) {
+  stopPlayback();
+  const r = rows[idx];
+  if (!r) {
+    $("pos").textContent = "0 / 0"; $("where").textContent = "No rows in this script yet";
+    text.textContent = ""; $("tag").textContent = ""; words = []; updateClock(); return;
+  }
+  header();
+  buildWords(r.text);
+  layout();
+  if (scroll) stage.scrollTop = 0;
+}
+
+/* ---------- Playback: highlight the words at speaking pace ----------
+   Time is counted in "beats": one beat = one average word at the chosen WPM (60 / wpm seconds).
+   Each word lasts in proportion to how long it takes to say: its syllables (numbers: digits; acronyms: letters), plus a
+   little per extra consonant ("strengths"), with short function words ("a", "the", "of") said quickly. WORD.k scales
+   this so the average word of a 13k-word sample of English scripts is still one beat: the WPM and the row clock stay
+   true on average, while "a" is ~0.4 beat and "Desktop" ~1.5. Then the punctuation after the word adds a pause. */
+const PAUSE = { comma: 0.55, semi: 0.8, dash: 0.6, stop: 1.3, ellipsis: 1.7, line: 1.0, para: 1.8 };
+const WORD = { k: 0.72, consonant: 0.06, func: 0.55, min: 0.3, max: 3.5, bare: 0.15, minSec: 0.12 };
+const FUNC = new Set(("a an the of to in on at by for and or but is are was it its as if so we i you he she they be do " +
+  "my our your that this with from not").split(" "));
+const VOWELS = /[aeiouyàáâäãåèéêëìíîïòóôöõùúûüýÿæœ]+/g;
+let words = [];            // [{el, dur, pause}] in beats
+let wi = 0, wt = 0;        // current word and beats spent in it
+let playing = false, lastTs = 0, timer = 0, lastTop = null;
+let wpm = Number(localStorage.getItem("teleprompterWpm")) || 150;
+let cont = localStorage.getItem("teleprompterContinue") === "1";
+
+function syllables(w) {
+  const acr = w.replace(/[^A-Za-z]/g, "");
+  if (/^[A-Z]{2,5}s?$/.test(acr)) return acr.replace(/s$/, "").length;  // acronyms are spelled out: "AI", "API", "URLs"
+  const s = w.toLowerCase().replace(/[^a-z0-9àáâäãåèéêëìíîïòóôöõùúûüýÿæœñç']/g, "");
+  const digits = (s.match(/\d/g) || []).length;
+  let n = (s.match(VOWELS) || []).length;
+  if (n > 1 && /[^aeiouyl]e$/.test(s)) n--;  // English silent final e ("make", "time")
+  else if (n > 1 && (/[^aeiouyszxcgh]es$/.test(s) || /[^aeiouytd]ed$/.test(s))) n--;  // "comes", "loved" (not "places", "wanted")
+  return Math.max(n + digits, s ? 1 : 0);
+}
+
+function wordDur(tok) {  // in beats
+  const syl = syllables(tok);
+  if (!syl) return WORD.bare;  // a lone dash, emoji, ...
+  const letters = tok.replace(/[^\p{L}\d]/gu, "").length;
+  let r = syl + WORD.consonant * Math.max(letters - 2 * syl, 0);
+  if (FUNC.has(tok.toLowerCase().replace(/[^a-z]/g, ""))) r *= WORD.func;
+  return Math.min(Math.max(WORD.k * r, WORD.min), WORD.max);
+}
+
+function pauseAfter(token, space) {
+  const t = token.replace(/["'”’»)\]*_]+$/, "");  // look through closing quotes/brackets: end." still ends a sentence
+  let p = 0;
+  if (/(\.\.\.|…)$/.test(t)) p = PAUSE.ellipsis;
+  else if (/[.!?]$/.test(t)) p = PAUSE.stop;
+  else if (/[;:]$/.test(t)) p = PAUSE.semi;
+  else if (/[,]$/.test(t)) p = PAUSE.comma;
+  else if (/[—–]$/.test(t) || /^[—–-]+$/.test(t)) p = PAUSE.dash;
+  const nl = (space.match(/\n/g) || []).length;
+  if (nl >= 2) p = Math.max(p, 0) + PAUSE.para;
+  else if (nl === 1) p += PAUSE.line;
+  return p;
+}
+
+function buildWords(src) {
+  text.textContent = "";
+  words = [];
+  const parts = src.split(/(\s+)/);
+  for (let k = 0; k < parts.length; k++) {
+    const tok = parts[k];
+    if (!tok) continue;
+    if (/^\s+$/.test(tok)) { text.appendChild(document.createTextNode(tok)); continue; }
+    const el = document.createElement("span");
+    el.className = "w"; el.append(...punctuated(tok)); el.dataset.i = words.length;
+    text.appendChild(el);
+    words.push({ el, dur: wordDur(tok), pause: pauseAfter(tok, parts[k + 1] || "") });
+  }
+  wi = 0; wt = 0; lastTop = null;
+  paint();
+}
+
+const beat = () => 60 / wpm;
+const span = w => Math.max(w.dur, WORD.minSec / beat()) + w.pause;  // beats; at high WPM a word still shows >= minSec
+const totalBeats = () => words.reduce((a, w) => a + span(w), 0);
+const doneBeats = () => words.slice(0, wi).reduce((a, w) => a + span(w), 0) + wt;
+const mmss = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
+
+function updateClock() {
+  const tot = totalBeats(), done = Math.min(doneBeats(), tot);
+  $("clock").textContent = words.length ? `${mmss(done * beat())} / ${mmss(tot * beat())}` : "";
+  $("bar").style.width = tot ? (100 * done / tot) + "%" : "0";
+}
+
+function setFill() {  // the glass of the current word: how much of its spoken time has passed (the pause after it: full)
+  const cur = words[wi];
+  if (!cur) return;
+  const said = Math.max(cur.dur, WORD.minSec / beat());
+  const pct = Math.min(wt / said, 1) * 100 + "%";
+  cur.el.style.setProperty("--fill", pct);
+  $("focus").querySelector(".slot.now")?.style.setProperty("--fill", pct);
+}
+
+function wtNow() {  // advance wt to this instant; tick() moves on to the next word
+  const ts = performance.now();
+  wt += (ts - lastTs) / 1000 / beat();
+  lastTs = ts;
+}
+
+let fillRaf = 0;
+function fillLoop() {  // a smooth fill at the screen's frame rate while playing
+  if (!playing) { fillRaf = 0; return; }
+  wtNow(); setFill();
+  fillRaf = requestAnimationFrame(fillLoop);
+}
+
+function paint() {
+  const started = playing || wi > 0 || wt > 0;
+  text.classList.toggle("playing", started);
+  words.forEach((w, i) => {
+    w.el.classList.toggle("done", started && i < wi);
+    w.el.classList.toggle("now", started && i === wi);
+  });
+  const cur = words[wi];
+  if (mode !== "normal") paintFocus();
+  setFill();
+  if (mode === "normal" && started && cur && manual && cur.el.offsetTop !== lastTop) {  // manual size scrolls: keep the line in view
+    lastTop = cur.el.offsetTop;
+    const r = cur.el.getBoundingClientRect(), s = stage.getBoundingClientRect();
+    glide(stage.scrollTop + (r.top + r.height / 2) - (s.top + s.height * 0.4));
+  }
+  updateClock();
+}
+
+const PUNCT_SCALE = 2;  // = the 2em of #focus .pc/.pk/.ps
+function punctParts(word) {  // trailing punctuation, looking through closing quotes/brackets: , orange; ; : blue; . ! ? … red
+  const m = word.match(/^(.*?)([.,!?…;:"'”’»)\]*_]*)$/s);
+  return { body: m[1], tail: [...m[2]].map(ch => ({ ch, cls: ch === "," ? "pc" : /[;:]/.test(ch) ? "pk" : /[.!?…]/.test(ch) ? "ps" : "" })) };
+}
+
+function punctWidth(word) {  // in ch: the big punctuation is PUNCT_SCALE characters wide
+  const { body, tail } = punctParts(word);
+  return [...body].length + tail.reduce((a, t) => a + (t.cls ? PUNCT_SCALE : 1), 0);
+}
+
+function punctuated(word) {  // focus mode: the word with its trailing punctuation big and coloured
+  const { body, tail } = punctParts(word);
+  const out = [body];
+  for (const { ch, cls } of tail) {
+    if (!cls) { out.push(ch); continue; }
+    const s = document.createElement("span"); s.className = cls; s.textContent = ch; out.push(s);
+  }
+  return out;
+}
+
+function setCtx(n) {
+  ctxN = Math.min(Math.max(n, 0), 5);
+  localStorage.setItem("teleprompterContext", ctxN);
+  $("ctx").value = ctxN;
+  layout(); paint();
+}
+
+/* Focus and Page: 2N+1 equal slots that never move, swapped in place with no animation (a slide, a
+   fade-in and a cross-fade were tried: dizzy / flicker / flicker). Slots past the row's ends stay empty so the others
+   keep their place. Focus keeps the current word in the middle slot; Page shows the words in fixed groups of 2N+1 and
+   moves only the highlight, turning to the next group after its last word. */
+function paintFocus() {
+  const n = 2 * ctxN + 1;
+  const first = mode === "page" ? Math.floor(wi / n) * n : wi - ctxN;
+  const slots = [];
+  for (let i = first; i < first + n; i++) {
+    const s = document.createElement("span");
+    s.className = "slot" + (i === wi ? " now" : "");
+    s.dataset.i = i;
+    if (words[i]) s.append(...punctuated(words[i].el.textContent));
+    slots.push(s);
+  }
+  $("focus").replaceChildren(...slots);
+}
+
+let glideTimer = 0;
+function glide(to) {  // own smooth scroll (CSS smooth scrolling is not reliable in every browser/webview)
+  clearInterval(glideTimer);
+  to = Math.max(0, Math.min(to, stage.scrollHeight - stage.clientHeight));
+  const from = stage.scrollTop, t0 = performance.now(), ms = 300;
+  glideTimer = setInterval(() => {
+    const k = Math.min((performance.now() - t0) / ms, 1);
+    stage.scrollTop = from + (to - from) * (1 - (1 - k) ** 3);
+    if (k >= 1) clearInterval(glideTimer);
+  }, 16);
+}
+
+function setPlayButton() {
+  const c = !!cdTimer;
+  $("play").classList.toggle("on", playing);
+  $("play").classList.toggle("count", c);
+  $("play").innerHTML = c ? "&#10005; Cancel" : playing ? "&#10074;&#10074; Pause" : "&#9654; Play";
+}
+
+function tick() {
+  if (!playing) return;
+  wtNow();
+  const before = wi;
+  while (wi < words.length && wt >= span(words[wi])) {
+    wt -= span(words[wi]); wi++;
+  }
+  if (wi >= words.length) {  // end of the row
+    wi = words.length - 1; wt = span(words[wi]);
+    playing = false; setPlayButton(); paint();
+    words[wi].el.classList.remove("now"); words[wi].el.classList.add("done");
+    if (cont && idx < rows.length - 1) { idx++; show(); play(); }
+    return;
+  }
+  if (wi !== before) paint(); else updateClock();
+  timer = setTimeout(tick, 30);
+}
+
+function play(from) {
+  if (!words.length) return;
+  if (from !== undefined) { wi = from; wt = 0; }
+  else if (wi === words.length - 1 && wt >= span(words[wi])) { wi = 0; wt = 0; }  // replay
+  if (!playing) {
+    playing = true; lastTs = performance.now(); timer = setTimeout(tick, 30);
+    if (!fillRaf) fillRaf = requestAnimationFrame(fillLoop);
+  }
+  setPlayButton(); paint();
+}
+
+function pausePlayback() {
+  playing = false; clearTimeout(timer); setPlayButton(); paint();
+}
+
+function stopPlayback() {
+  if (cdTimer) { clearTimeout(cdTimer); cdTimer = 0; $("count").classList.remove("on"); }
+  playing = false; clearTimeout(timer); clearInterval(glideTimer); wi = 0; wt = 0; lastTop = null; setPlayButton();
+}
+
+/* Countdown: Play (button, P, R, a click on a word) first counts N..1 over the text, then starts.
+   Continue's automatic next row starts at once. Play/Pause, Reset or a row change during the countdown cancels it. */
+const CD_CHOICES = [0, 3, 5, 10, 15, 20, 30];
+let cdSecs = Number(localStorage.getItem("teleprompterCountdown") ?? 5);
+if (!CD_CHOICES.includes(cdSecs)) cdSecs = 5;
+let cdTimer = 0, cdEnd = 0, cdFrom;
+
+function setCountdown(s) {
+  cdSecs = s;
+  localStorage.setItem("teleprompterCountdown", s);
+  $("cd").value = s;
+}
+
+const counting = () => !!cdTimer;
+
+function cancelCountdown() {
+  clearTimeout(cdTimer); cdTimer = 0;
+  $("count").classList.remove("on");
+  setPlayButton();
+}
+
+function cdTick() {
+  const left = (cdEnd - performance.now()) / 1000;
+  if (left <= 0) { cancelCountdown(); return play(cdFrom); }
+  $("count").textContent = Math.ceil(left);
+  cdTimer = setTimeout(cdTick, 50);
+}
+
+function requestPlay(from) {  // user-started playback: with the countdown first, if one is set
+  if (!words.length) return;
+  if (counting()) cancelCountdown();
+  if (playing || !cdSecs) return play(from);
+  cdFrom = from; cdEnd = performance.now() + cdSecs * 1000;
+  if (from !== undefined) { wi = from; wt = 0; paint(); }  // show where it will start
+  $("count").textContent = cdSecs;
+  $("count").classList.add("on");
+  cdTimer = setTimeout(cdTick, 50);
+  setPlayButton();
+}
+
+function togglePlay() {
+  if (counting()) cancelCountdown();
+  else if (playing) pausePlayback();
+  else requestPlay();
+}
+
+function resetPlayback() {  // back to the first word, paused: the next Play starts the row from the top
+  stopPlayback(); paint();
+  if (mode === "normal") stage.scrollTop = 0;
+}
+
+function setWpm(v) {
+  wpm = Math.min(Math.max(Math.round(v / 5) * 5, 60), 300);  // tick() reads it live, so a change applies mid-word
+  localStorage.setItem("teleprompterWpm", wpm);
+  $("wpm").textContent = wpm + " wpm";
+  updateClock();
+}
+
+function setCont(on) {
+  cont = on;
+  localStorage.setItem("teleprompterContinue", on ? "1" : "0");
+  $("cont").classList.toggle("on", on);
+}
+
+function go(d) {
+  const n = Math.min(Math.max(idx + d, 0), rows.length - 1);
+  if (n !== idx) { idx = n; show(); }
+}
+
+function setManual(px) {
+  if (mode !== "normal") {  // A-/A+ scale the focus word; Fit goes back to the automatic size
+    focusScale = px ? Math.min(Math.max(focusScale * px / current, 0.3), 3) : 1;
+    localStorage.setItem("teleprompterFocusScale", focusScale);
+    return layout();
+  }
+  manual = px ? Math.min(Math.max(Math.round(px), 12), 640) : 0;
+  if (manual) sessionStorage.setItem("teleprompterSize", manual); else sessionStorage.removeItem("teleprompterSize");
+  layout();
+}
+
+async function load() {
+  try {
+    const res = await fetch("/api/script", { cache: "no-store" });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || res.status);
+    $("err").textContent = "";
+    if (data.version === version) return;
+    const first = version === null;
+    const keepRef = rows[idx] ? rows[idx].ref : null;
+    const keepText = rows[idx] && rows[idx].text;
+    version = data.version; rows = data.rows;
+    document.title = data.title ? data.title + " · Teleprompter" : "Teleprompter";
+    if (first) idx = Math.max(0, (parseInt(location.hash.slice(1)) || 1) - 1);
+    else if (keepRef != null) {  // stay on the same row after an edit: same ref, or (numeric refs) the next one
+      let j = rows.findIndex(r => r.ref === keepRef);
+      if (j < 0 && typeof keepRef === "number") {
+        j = rows.findIndex(r => typeof r.ref === "number" && r.ref >= keepRef);
+        if (j < 0) j = rows.length - 1;
+      }
+      if (j >= 0) idx = j;  // otherwise keep the position
+    }
+    idx = Math.min(idx, Math.max(rows.length - 1, 0));
+    // an edit elsewhere in the script leaves this row (and its playback) alone; a changed row is rebuilt and stops
+    if (!first && rows[idx] && rows[idx].text === keepText) header();
+    else show(first);
+  } catch (e) {
+    $("err").textContent = "can't reach the server";
+  }
+}
+
+$("prev").onclick = () => go(-1);
+$("next").onclick = () => go(1);
+$("bigger").onclick = () => setManual(current * 1.1);
+$("smaller").onclick = () => setManual(current / 1.1);
+$("fit").onclick = () => setManual(0);
+$("full").onclick = toggleFull;
+$("play").onclick = togglePlay;
+$("reset").onclick = resetPlayback;
+$("slower").onclick = () => setWpm(wpm - 10);
+$("faster").onclick = () => setWpm(wpm + 10);
+$("cont").onclick = () => setCont(!cont);
+$("cd").onchange = e => setCountdown(Number(e.target.value));
+setCountdown(cdSecs);
+text.addEventListener("click", e => {  // click a word: play from there
+  const w = e.target.closest(".w");
+  if (w) requestPlay(Number(w.dataset.i));
+});
+$("mode").onchange = e => setMode(e.target.value);
+$("ctx").onchange = e => setCtx(Number(e.target.value));
+$("ctx").value = ctxN;
+$("focus").addEventListener("click", e => {  // the current word plays/pauses, another word jumps to it
+  const s = e.target.closest(".slot");
+  if (!s) return;
+  const i = Number(s.dataset.i);
+  if (i === wi) togglePlay(); else if (words[i]) requestPlay(i);
+});
+setWpm(wpm); setCont(cont); applyMode();
+function toggleFull() {
+  if (document.fullscreenElement) document.exitFullscreen();
+  else document.documentElement.requestFullscreen?.();
+}
+document.addEventListener("fullscreenchange", () => {
+  $("full").textContent = document.fullscreenElement ? "Exit full screen" : "Full screen";
+});
+
+document.addEventListener("keydown", e => {
+  if (e.ctrlKey || e.metaKey || e.altKey) return;
+  const k = e.key;
+  if (k === "ArrowRight" || k === "PageDown" || k === " " || k === "Enter") go(1);
+  else if (k === "ArrowLeft" || k === "PageUp" || k === "Backspace") go(-1);
+  else if (k === "Home") { idx = 0; show(); }
+  else if (k === "End") { idx = rows.length - 1; show(); }
+  else if (k === "+" || k === "=") setManual(current * 1.1);
+  else if (k === "-" || k === "_") setManual(current / 1.1);
+  else if (k === "0") setManual(0);
+  else if (k === "f" || k === "F") toggleFull();
+  else if (k === "m" || k === "M") setMode(MODES[(MODES.indexOf(mode) + 1) % MODES.length]);
+  else if (k === "p" || k === "P") togglePlay();
+  else if (k === "w" || k === "W") setCtx(ctxN >= 5 ? 0 : ctxN + 1);
+  else if (k === "r" || k === "R") requestPlay(0);
+  else if (k === "t" || k === "T") setCountdown(CD_CHOICES[(CD_CHOICES.indexOf(cdSecs) + 1) % CD_CHOICES.length]);
+  else if (k === "Escape") resetPlayback();  // in full screen the browser takes Esc to exit it; use the button there
+  else if (k === "]" || k === "ArrowUp") setWpm(wpm + 10);
+  else if (k === "[" || k === "ArrowDown") setWpm(wpm - 10);
+  else if (k === "c" || k === "C") setCont(!cont);
+  else return;
+  e.preventDefault();
+});
+
+let tx = null, ty = null;
+stage.addEventListener("touchstart", e => { tx = e.touches[0].clientX; ty = e.touches[0].clientY; }, { passive: true });
+stage.addEventListener("touchend", e => {
+  if (tx === null) return;
+  const dx = e.changedTouches[0].clientX - tx, dy = e.changedTouches[0].clientY - ty;
+  if (Math.abs(dx) > 60 && Math.abs(dx) > 1.5 * Math.abs(dy)) go(dx < 0 ? 1 : -1);
+  tx = ty = null;
+});
+
+new ResizeObserver(() => layout()).observe(stage);
+Promise.all([document.fonts.load('500 40px "Atkinson Hyperlegible Next"'), document.fonts.load('500 40px "Reader Mono"')])
+  .catch(() => {})
+  .then(() => { load(); setInterval(load, 2000); });
+</script>
+</body>
+</html>
