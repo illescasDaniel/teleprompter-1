@@ -6,7 +6,6 @@
   Page), Atkinson, Atkinson Mono or OpenDyslexic, used in every mode and remembered in the browser. OpenDyslexic
   (SIL OFL 1.1) is bundled and only loaded when chosen.
 - Focus and Page measure the words in the chosen font, so proportional fonts keep equal, non-overlapping slots.
-- CSV cells and JSON rows with Windows line breaks are read as plain line breaks.
 
 ## [0.1.0] - 2026-12-14
 
