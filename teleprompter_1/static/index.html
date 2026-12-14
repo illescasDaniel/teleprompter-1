@@ -249,13 +249,37 @@ function setMode(m) {
   layout(); paint();
 }
 
+/* Normal mode's big punctuation has line-height 0, so on the first line a tall mark ("?", "!", ":") pokes above the
+   text and on the last line a comma can hang below it, where the stage clips them. punctOverhang() measures the ink
+   of each mark (canvas metrics, from its baseline) past the text box, padding included, in em; layout() adds that
+   to the padding and fits again until it covers them (the wrapping, so the first and last lines, can change). */
+function punctOverhang() {
+  const fs = parseFloat(text.style.fontSize), r = text.getBoundingClientRect();
+  const top = r.top, bottom = r.bottom;  // the padded box: what the padding does not cover yet
+  let up = 0, down = 0;
+  for (const s of text.querySelectorAll(".pc, .pk, .ps")) {
+    const ss = getComputedStyle(s);
+    measureCtx.font = `${ss.fontWeight} ${ss.fontSize} ${ss.fontFamily}`;
+    const m = measureCtx.measureText(s.textContent), base = s.getBoundingClientRect().top + m.fontBoundingBoxAscent;
+    up = Math.max(up, top - (base - m.actualBoundingBoxAscent));
+    down = Math.max(down, base + m.actualBoundingBoxDescent - bottom);
+  }
+  return [up / fs, down / fs];
+}
+
 function layout() {
   if (mode !== "normal") return layoutFocus();
   stage.classList.toggle("manual", !!manual);
   $("fit").classList.toggle("on", !manual);
-  if (manual) { current = manual; text.style.fontSize = manual + "px"; }
-  else current = fit();
-  text.style.fontSize = current + "px";
+  let pad = [0, 0];
+  for (let k = 0; k < 4; k++) {
+    text.style.padding = `${pad[0]}em 0 ${pad[1]}em`;
+    current = manual || fit();
+    text.style.fontSize = current + "px";
+    const [up, down] = punctOverhang();
+    if (up <= 0.005 && down <= 0.005) break;
+    pad = [pad[0] + Math.max(up, 0) + 0.03, pad[1] + Math.max(down, 0) + 0.03];
+  }
   $("size").textContent = (manual ? "" : "Auto · ") + current + " px";
 }
 
