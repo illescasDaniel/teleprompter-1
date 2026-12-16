@@ -385,7 +385,7 @@ const VOWELS = /[aeiouyàáâäãåèéêëìíîïòóôöõùúûüýÿæœ]+/
 let words = [];            // [{el, dur, pause}] in beats
 let wi = 0, wt = 0;        // current word and beats spent in it
 let playing = false, lastTs = 0, timer = 0, lastTop = null;
-let wpm = Number(localStorage.getItem("teleprompterWpm")) || 150;
+let wpm = Number(localStorage.getItem("teleprompterWpm")) || 180;
 let cont = localStorage.getItem("teleprompterContinue") === "1";
 
 function syllables(w) {

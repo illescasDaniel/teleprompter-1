@@ -13,7 +13,7 @@ text shows how far into the row playback is, and the clock shows elapsed / estim
 | P | Play / pause (Play waits for the countdown first) |
 | R | Play the row from its first word |
 | Esc, ↺ Reset | Stop and go back to the row's first word |
-| ] or ↑ / [ or ↓ | Faster / slower (10 words per minute; 60 to 300, default 150) |
+| ] or ↑ / [ or ↓ | Faster / slower (10 words per minute; 60 to 300, default 180) |
 | C | Continue: when a row ends, keep playing the next one |
 | T | Cycle the countdown: none, 3, 5 (default), 10, 15, 20, 30 s |
 | M | Cycle the mode: Normal, Focus, Page |

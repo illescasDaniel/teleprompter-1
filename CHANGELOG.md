@@ -1,5 +1,9 @@
 # Changelog
 
+## [0.2.2] - 2026-12-16
+
+- The default speed is now 180 wpm (was 150). Normal was already the default reading mode. Saved settings are kept.
+
 ## [0.2.1] - 2026-12-14
 
 - Normal mode: the line height now scales with the font's ascent + descent, so with a tall font such as OpenDyslexic
