@@ -36,7 +36,7 @@
   #stage { flex: 1; min-height: 0; overflow: hidden; padding: 1.2vh 3.5vw; }
   #stage.manual { overflow-y: auto; }
   #text {
-    margin: 0; font-weight: 500; line-height: 1.32; letter-spacing: .005em;
+    margin: 0; font-weight: var(--read-weight, 500); line-height: 1.32; letter-spacing: .005em;
     white-space: pre-wrap; overflow-wrap: normal; hyphens: none;
   }
   /* auto-fit measures overflow, so words must not break there; a manual size may be wider than the screen */
@@ -120,7 +120,7 @@
   body.focus #focus {
     display: flex; justify-content: center; align-items: center; height: 100%; overflow: hidden; gap: var(--gap);
     font-family: var(--slot-font, "Reader Mono", ui-monospace, "DejaVu Sans Mono", Menlo, Consolas, monospace);
-    font-size: var(--big); font-weight: 500; line-height: 1.2;
+    font-size: var(--big); font-weight: var(--read-weight, 500); line-height: 1.2;
   }
   #focus .slot {
     flex: none; width: var(--slot); text-align: center; white-space: pre; overflow: visible;  /* width is exact; big punctuation may hang below */
@@ -265,8 +265,12 @@ function loadFont(f) {  // both weights in use (500 text, 700 punctuation), so t
     ...(f === "auto" ? [document.fonts.load(`500 40px ${FONTS.mono}`)] : [])]).catch(() => {});
 }
 
+// OpenDyslexic's regular face is thin and the font has nothing in between, so its text uses the bold face
+const bodyWeight = () => font === "dyslexic" ? 700 : 500;
+
 function applyFont() {
   const root = document.documentElement.style;
+  root.setProperty("--read-weight", bodyWeight());
   if (font === "auto") { root.removeProperty("--read-font"); root.removeProperty("--slot-font"); }
   else { root.setProperty("--read-font", FONTS[font]); root.setProperty("--slot-font", FONTS[font]); }
   $("font").value = font;
@@ -281,7 +285,7 @@ function setFont(f) {
 
 function wordEm(word, family) {  // width in em: the word at weight 500 plus its big bold punctuation (PUNCT_SCALE em)
   const { body, tail } = punctParts(word);
-  measureCtx.font = `${italics && conjParts(body) ? "italic " : ""}500 100px ${family}`;
+  measureCtx.font = `${italics && conjParts(body) ? "italic " : ""}${bodyWeight()} 100px ${family}`;
   let w = measureCtx.measureText(body + tail.filter(t => !t.cls).map(t => t.ch).join("")).width;
   for (const t of tail) if (t.cls) {
     measureCtx.font = `700 ${100 * (t.cls.includes("tall") ? TALL_SCALE : PUNCT_SCALE)}px ${family}`;
@@ -295,7 +299,7 @@ function layoutFocus() {
   // +2 % for rounding), and the 2N+1 slots plus 1ch gaps fill the width; nothing changes size or moves between words
   const f = $("focus"), w = stage.clientWidth - 2 * parseFloat(getComputedStyle(stage).paddingLeft), h = stage.clientHeight;
   const family = getComputedStyle(f).fontFamily;
-  measureCtx.font = `500 100px ${family}`;
+  measureCtx.font = `${bodyWeight()} 100px ${family}`;
   const gap = measureCtx.measureText("0").width / 100;  // 1ch in em
   const longest = 1.02 * Math.max(0.6, ...words.map(x => wordEm(x.el.textContent, family)));
   const slots = 2 * ctxN + 1;
@@ -353,7 +357,7 @@ function punctOverhang() {
    the boxes of two lines still never touch. */
 const LINE_HEIGHT = 1.6, LINE_REF_AREA = 1.30, PHRASE_GAP = 0.1;
 function lineHeightFor(family) {
-  measureCtx.font = `500 100px ${family}`;
+  measureCtx.font = `${bodyWeight()} 100px ${family}`;
   const m = measureCtx.measureText("Hg"), area = (m.fontBoundingBoxAscent + m.fontBoundingBoxDescent) / 100;
   const lh = area > 0 ? Math.max(LINE_HEIGHT, +(LINE_HEIGHT * area / LINE_REF_AREA).toFixed(3)) : LINE_HEIGHT;
   text.style.setProperty("--phpad", Math.max(0, (lh - (area || LINE_REF_AREA)) / 2 - PHRASE_GAP / 2).toFixed(3) + "em");

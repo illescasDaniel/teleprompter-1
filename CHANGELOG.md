@@ -1,5 +1,9 @@
 # Changelog
 
+## [0.3.1] - 2026-12-19
+
+- OpenDyslexic: the text now uses its Bold face (the regular one looked thin); auto-fit and line height measure with it.
+
 ## [0.3.0] - 2026-12-19
 
 - Normal mode: each phrase (sentence) is outlined in a thin rounded box, alternating between three muted colours
