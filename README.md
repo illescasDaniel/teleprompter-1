@@ -16,7 +16,7 @@ its time, so you can see how long to hold it. The script can come from **any sou
 file, or a few lines of Python of your own (a spreadsheet, a database, an API). Save the file and the open page
 updates in place. No dependencies beyond Python.
 
-<p align="center"><img src="assets/normal.gif" width="720" alt="Normal mode playing at 150 wpm: the current word in a gold box fills up with yellow over the time it takes to say, read words dim behind it, commas in orange and full stops in red"></p>
+<p align="center"><img src="assets/normal.gif" width="720" alt="Normal mode playing at 150 wpm: each sentence outlined in its own colour (teal, violet, slate), conjunctions such as and, or, so in italics, the current word in a gold box filling up with yellow over the time it takes to say, read words dim behind it, commas in orange and full stops in red"></p>
 
 ## How it works
 
@@ -81,8 +81,10 @@ in [examples/sqlite_source.py](examples/sqlite_source.py), and the row format is
 The font selector (or **O**) switches between Auto (Atkinson Hyperlegible in Normal, its monospaced version in
 Focus and Page), Atkinson, Atkinson Mono and [OpenDyslexic](https://opendyslexic.org), in every mode.
 
-Punctuation is big and coloured so the pauses stand out: commas orange, `;` and `:` blue, sentence ends red. On an
-HDR screen those colours are brighter than white. Speed, mode, countdown and the other settings are saved in the
+In Normal, each sentence is outlined in its own colour, so you see where it starts and ends and how many there are,
+and conjunctions (and, but, because, y, pero…) are in italics; the **H** and **I** keys turn them off. Punctuation is
+big and coloured so the pauses stand out: commas orange, `;` and `:` blue, sentence ends red. On an HDR screen those
+colours are brighter than white. Speed, mode, countdown and the other settings are saved in the
 browser. All keys and settings: [docs/usage.md](docs/usage.md).
 
 ## Requirements and limits

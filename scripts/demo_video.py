@@ -1,6 +1,6 @@
 """Record the README demo (assets/normal.gif) and, optionally, a 4K60 MP4 of the same take.
 
-Not part of the package or its tests: a one-off tool for the README. Plays the first row of
+Not part of the package or its tests: a one-off tool for the README. Plays the second row (four sentences) of
 examples/gettysburg.md in Normal mode (150 wpm, no countdown) for 10 s. Time in the page is virtual
 (scripts/virtual_time.js replaces performance.now, timers and requestAnimationFrame), so every frame
 is exactly 1/60 s later than the last however slow the screenshots are, and the pacing is real time.
@@ -31,11 +31,11 @@ def record(frames: Path) -> None:
         browser = p.chromium.launch()
         ctx = browser.new_context(viewport={"width": 1920, "height": 1080}, device_scale_factor=2)
         ctx.add_init_script("""for (const [k, v] of Object.entries({Mode: 'normal', Countdown: '0', Wpm: '150',
-            Font: 'auto', Continue: '0'})) localStorage.setItem('teleprompter' + k, v);""")
+            Font: 'auto', Continue: '0', Phrases: '1', Italics: '1'})) localStorage.setItem('teleprompter' + k, v);""")
         ctx.add_init_script(path=str(ROOT / "scripts" / "virtual_time.js"))
         page = ctx.new_page()
         page.on("console", lambda m: m.type == "error" and print("console:", m.text))
-        page.goto(f"http://127.0.0.1:{srv.server_port}/")
+        page.goto(f"http://127.0.0.1:{srv.server_port}/#2")  # row 2: four sentences, so the outlines alternate
         page.evaluate("document.fonts.ready")
         for _ in range(10):  # let the first /api/script fetch and the auto-fit settle
             page.evaluate("__advance(200)")
