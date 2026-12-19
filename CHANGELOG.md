@@ -8,7 +8,8 @@
   and H key turn it off (on by default, remembered in the browser).
 - Italics (button and the I key, on by default, remembered in the browser): conjunctions such as and, but, because,
   although, if, y, pero, porque are set in italics in every mode, so the joints of a sentence show at a glance.
-- `?` and `!` are drawn at 1.5× instead of 2×: at 2× they towered over the line. Commas, full stops, `;` and `:` stay at 2×.
+- More space between lines (line height 1.6, was 1.32), and the phrase outlines grow into it, so every punctuation mark
+  fits inside its outline. Punctuation is a little smaller to fit: 1.6× (was 2×), and 1.25× for the tall `?` and `!`.
 
 ## [0.2.2] - 2026-12-16
 

@@ -82,7 +82,7 @@
      the box reaches into the gutter and the spaces between phrases and the auto-fit size and line breaks do not change.
      Neighbouring phrases cycle through three calm colours (--phc), none of them yellow or a punctuation colour. */
   #text.phrases .ph {
-    padding: 0 .12em; margin: 0 -.12em;
+    padding: var(--phpad, 0) .12em; margin: 0 -.12em;  /* vertical padding of an inline box does not move the lines */
     box-shadow: inset 0 0 0 max(2.5px, .055em) color-mix(in srgb, var(--phc) var(--phd, 100%), transparent); border-radius: .22em;
     -webkit-box-decoration-break: clone; box-decoration-break: clone; transition: box-shadow .3s;
   }
@@ -126,10 +126,10 @@
     flex: none; width: var(--slot); text-align: center; white-space: pre; overflow: visible;  /* width is exact; big punctuation may hang below */
     color: #a8977a; cursor: pointer; border-radius: .12em;
   }
-  /* punctuation (Normal, Focus and Page), so the pauses are visible: twice the size (line-height 0, so the line does not grow;
-     PUNCT_SCALE in the script must match), commas orange, ; and : blue, sentence ends red */
-  :is(#focus, #text) :is(.pc, .pk, .ps) { font-size: 2em; line-height: 0; font-weight: 700; }
-  :is(#focus, #text) .tall { font-size: 1.5em; }  /* ? and ! are tall glyphs: 2em would tower over the line (TALL_SCALE) */
+  /* punctuation (Normal, Focus and Page), so the pauses are visible: 1.6 times the size, small enough to
+     fit inside the phrase outlines (line-height 0, so the line does not grow; PUNCT_SCALE in the script must match), commas orange, ; and : blue, sentence ends red */
+  :is(#focus, #text) :is(.pc, .pk, .ps) { font-size: 1.6em; line-height: 0; font-weight: 700; }
+  :is(#focus, #text) .tall { font-size: 1.25em; }  /* ? and ! are tall glyphs: smaller, or they would poke out of the outline (TALL_SCALE) */
   /* HDR: each mark is filled with a tiny HDR PNG (PQ / BT.2020, served by serve.py at /hdr/<name>.png) through
      background-clip: text, so on an HDR screen it is brighter than SDR white; the same colour as background-color is
      the fallback if the image is missing, and an SDR screen shows the image tone-mapped */
@@ -347,12 +347,17 @@ function punctOverhang() {
 /* Line height that scales with the font's content area (ascent + descent): an inline highlight (the glass) covers the
    whole content area, so a tall font such as OpenDyslexic (~1.82 em, against ~1.30 for Atkinson) needs taller lines
    or the glass and the big punctuation run into the lines above and below. LINE_HEIGHT is the approved spacing for
-   Atkinson, whose content area is LINE_REF_AREA; other fonts get the same proportion, never less. */
-const LINE_HEIGHT = 1.32, LINE_REF_AREA = 1.30;
+   Atkinson, whose content area is LINE_REF_AREA; other fonts get the same proportion, never less.
+   The leading (line height minus content area) is shared above and below each line: the phrase outlines grow into it
+   by --phpad (all of it but PHRASE_GAP), so a box is taller than the letters and the punctuation fits inside it, while
+   the boxes of two lines still never touch. */
+const LINE_HEIGHT = 1.6, LINE_REF_AREA = 1.30, PHRASE_GAP = 0.1;
 function lineHeightFor(family) {
   measureCtx.font = `500 100px ${family}`;
   const m = measureCtx.measureText("Hg"), area = (m.fontBoundingBoxAscent + m.fontBoundingBoxDescent) / 100;
-  return area > 0 ? Math.max(LINE_HEIGHT, +(LINE_HEIGHT * area / LINE_REF_AREA).toFixed(3)) : LINE_HEIGHT;
+  const lh = area > 0 ? Math.max(LINE_HEIGHT, +(LINE_HEIGHT * area / LINE_REF_AREA).toFixed(3)) : LINE_HEIGHT;
+  text.style.setProperty("--phpad", Math.max(0, (lh - (area || LINE_REF_AREA)) / 2 - PHRASE_GAP / 2).toFixed(3) + "em");
+  return lh;
 }
 
 function layout() {
@@ -532,7 +537,7 @@ function paint() {
   updateClock();
 }
 
-const PUNCT_SCALE = 2, TALL_SCALE = 1.5;  // = the 2em of .pc/.pk/.ps and the 1.5em of .tall (? !)
+const PUNCT_SCALE = 1.6, TALL_SCALE = 1.25;  // = the 1.6em of .pc/.pk/.ps and the 1.25em of .tall (? !)
 function punctParts(word) {  // trailing punctuation, looking through closing quotes/brackets: , orange; ; : blue; . ! ? … red
   const m = word.match(/^(.*?)([.,!?…;:"'”’»)\]*_]*)$/s);
   return { body: m[1], tail: [...m[2]].map(ch => ({ ch, cls: ch === "," ? "pc" : /[;:]/.test(ch) ? "pk" : /[!?]/.test(ch) ? "ps tall" : /[.…]/.test(ch) ? "ps" : "" })) };
