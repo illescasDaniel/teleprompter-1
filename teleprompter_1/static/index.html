@@ -129,6 +129,7 @@
   /* punctuation (Normal, Focus and Page), so the pauses are visible: twice the size (line-height 0, so the line does not grow;
      PUNCT_SCALE in the script must match), commas orange, ; and : blue, sentence ends red */
   :is(#focus, #text) :is(.pc, .pk, .ps) { font-size: 2em; line-height: 0; font-weight: 700; }
+  :is(#focus, #text) .tall { font-size: 1.5em; }  /* ? and ! are tall glyphs: 2em would tower over the line (TALL_SCALE) */
   /* HDR: each mark is filled with a tiny HDR PNG (PQ / BT.2020, served by serve.py at /hdr/<name>.png) through
      background-clip: text, so on an HDR screen it is brighter than SDR white; the same colour as background-color is
      the fallback if the image is missing, and an SDR screen shows the image tone-mapped */
@@ -282,8 +283,10 @@ function wordEm(word, family) {  // width in em: the word at weight 500 plus its
   const { body, tail } = punctParts(word);
   measureCtx.font = `${italics && conjParts(body) ? "italic " : ""}500 100px ${family}`;
   let w = measureCtx.measureText(body + tail.filter(t => !t.cls).map(t => t.ch).join("")).width;
-  measureCtx.font = `700 ${100 * PUNCT_SCALE}px ${family}`;
-  for (const t of tail) if (t.cls) w += measureCtx.measureText(t.ch).width;
+  for (const t of tail) if (t.cls) {
+    measureCtx.font = `700 ${100 * (t.cls.includes("tall") ? TALL_SCALE : PUNCT_SCALE)}px ${family}`;
+    w += measureCtx.measureText(t.ch).width;
+  }
   return w / 100;
 }
 
@@ -529,10 +532,10 @@ function paint() {
   updateClock();
 }
 
-const PUNCT_SCALE = 2;  // = the 2em of #focus .pc/.pk/.ps
+const PUNCT_SCALE = 2, TALL_SCALE = 1.5;  // = the 2em of .pc/.pk/.ps and the 1.5em of .tall (? !)
 function punctParts(word) {  // trailing punctuation, looking through closing quotes/brackets: , orange; ; : blue; . ! ? … red
   const m = word.match(/^(.*?)([.,!?…;:"'”’»)\]*_]*)$/s);
-  return { body: m[1], tail: [...m[2]].map(ch => ({ ch, cls: ch === "," ? "pc" : /[;:]/.test(ch) ? "pk" : /[.!?…]/.test(ch) ? "ps" : "" })) };
+  return { body: m[1], tail: [...m[2]].map(ch => ({ ch, cls: ch === "," ? "pc" : /[;:]/.test(ch) ? "pk" : /[!?]/.test(ch) ? "ps tall" : /[.…]/.test(ch) ? "ps" : "" })) };
 }
 
 

@@ -8,6 +8,7 @@
   and H key turn it off (on by default, remembered in the browser).
 - Italics (button and the I key, on by default, remembered in the browser): conjunctions such as and, but, because,
   although, if, y, pero, porque are set in italics in every mode, so the joints of a sentence show at a glance.
+- `?` and `!` are drawn at 1.5× instead of 2×: at 2× they towered over the line. Commas, full stops, `;` and `:` stay at 2×.
 
 ## [0.2.2] - 2026-12-16
 
