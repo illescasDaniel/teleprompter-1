@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## [0.3.0] - 2026-12-19
 
 - Normal mode: each phrase (sentence) is outlined in a thin rounded box, alternating between three muted colours
   (teal, violet, slate), so you can see where each starts and ends and how many there are. The outline sits a little
