@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+- Normal mode: each phrase (sentence) is outlined in a thin rounded box, alternating between three muted colours
+  (teal, violet, slate), so you can see where each starts and ends and how many there are. The outline sits a little
+  outside the letters but never changes the text size or line breaks; the outline of a phrase already read fades. New Phrases button
+  and H key turn it off (on by default, remembered in the browser).
+- Italics (button and the I key, on by default, remembered in the browser): conjunctions such as and, but, because,
+  although, if, y, pero, porque are set in italics in every mode, so the joints of a sentence show at a glance.
+
 ## [0.2.2] - 2026-12-16
 
 - The default speed is now 180 wpm (was 150). Normal was already the default reading mode. Saved settings are kept.

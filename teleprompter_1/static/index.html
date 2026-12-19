@@ -63,7 +63,8 @@
   nav .mid { flex: 1; flex-wrap: wrap; justify-content: center; row-gap: .35rem; }
   .group { display: flex; align-items: center; gap: .35rem; }
   #play { min-width: 5.4em; }
-  #play.on, #cont.on { background: var(--ink); color: var(--bg); }
+  #play.on, #cont.on, #phr.on { background: var(--ink); color: var(--bg); }
+  body.focus #phr { display: none; }
   #wpm { min-width: 5.6em; text-align: center; color: var(--muted); font-variant-numeric: tabular-nums; }
   #clock { min-width: 6.5em; color: var(--muted); font-variant-numeric: tabular-nums; }
   /* playback highlight: colours only, never weight/padding/spacing, so the auto-fit size does not change */
@@ -75,6 +76,24 @@
     color: var(--ink); background: linear-gradient(to top, #ffd65a var(--fill, 0%), #fff6d6 var(--fill, 0%));
     box-shadow: 0 0 0 .08em #c99a1e;
   }
+  /* phrase outlines (Normal, toggle with H): each sentence is wrapped in .ph and drawn with an inset box-shadow (inside
+     the line box, so it never touches the line above or below); box-decoration-break: clone gives a box on every line
+     fragment. Side padding keeps the first and last letters off the outline, and an equal negative margin cancels it, so
+     the box reaches into the gutter and the spaces between phrases and the auto-fit size and line breaks do not change.
+     Neighbouring phrases cycle through three calm colours (--phc), none of them yellow or a punctuation colour. */
+  #text.phrases .ph {
+    padding: 0 .12em; margin: 0 -.12em;
+    box-shadow: inset 0 0 0 max(2.5px, .055em) color-mix(in srgb, var(--phc) var(--phd, 100%), transparent); border-radius: .22em;
+    -webkit-box-decoration-break: clone; box-decoration-break: clone; transition: box-shadow .3s;
+  }
+  #text .ph.p0 { --phc: #2f8f83; }  /* teal */
+  #text .ph.p1 { --phc: #7a5fb0; }  /* violet */
+  #text .ph.p2 { --phc: #5f7b9c; }  /* slate blue */
+  #text.playing .ph.done { --phd: 30%; }  /* a finished phrase's outline fades */
+  /* conjunctions in italics (Italics button / I key): body.italics switches it, so toggling needs no rebuild; the big
+     punctuation next to the word stays upright. The fonts have no italic face, so the browser slants (synthesizes) them. */
+  #ital.on { background: var(--ink); color: var(--bg); }
+  body.italics :is(#text, #focus) .cj { font-style: italic; }
   select {
     font: inherit; font-size: 1.1rem; font-weight: 600; color: var(--ink); background: var(--btn);
     border: 1px solid var(--line); border-radius: .6rem; padding: .35rem .5rem; cursor: pointer;
@@ -163,6 +182,8 @@
       <option value="mono">Atkinson Mono</option>
       <option value="dyslexic">OpenDyslexic</option>
     </select>
+    <button id="phr" title="Outline each phrase (sentence) in Normal mode, in alternating colours, to see where each starts and ends (H)">Phrases</button>
+    <button id="ital" title="Conjunctions (and, but, because, y, pero…) in italics, to see the joints of a sentence (I)">Italics</button>
     <select id="ctx" title="Focus: words before and after the current one. Page: words per page (W)" aria-label="Words shown">
       <option value="0">±0 words</option>
       <option value="1">±1 word</option>
@@ -259,7 +280,7 @@ function setFont(f) {
 
 function wordEm(word, family) {  // width in em: the word at weight 500 plus its big bold punctuation (PUNCT_SCALE em)
   const { body, tail } = punctParts(word);
-  measureCtx.font = `500 100px ${family}`;
+  measureCtx.font = `${italics && conjParts(body) ? "italic " : ""}500 100px ${family}`;
   let w = measureCtx.measureText(body + tail.filter(t => !t.cls).map(t => t.ch).join("")).width;
   measureCtx.font = `700 ${100 * PUNCT_SCALE}px ${family}`;
   for (const t of tail) if (t.cls) w += measureCtx.measureText(t.ch).width;
@@ -363,7 +384,7 @@ function show(scroll = true) {
   const r = rows[idx];
   if (!r) {
     $("pos").textContent = "0 / 0"; $("where").textContent = "No rows in this script yet";
-    text.textContent = ""; $("tag").textContent = ""; words = []; updateClock(); return;
+    text.textContent = ""; $("tag").textContent = ""; words = []; phrases = []; updateClock(); return;
   }
   header();
   buildWords(r.text);
@@ -387,6 +408,7 @@ let wi = 0, wt = 0;        // current word and beats spent in it
 let playing = false, lastTs = 0, timer = 0, lastTop = null;
 let wpm = Number(localStorage.getItem("teleprompterWpm")) || 180;
 let cont = localStorage.getItem("teleprompterContinue") === "1";
+let phraseBoxes = localStorage.getItem("teleprompterPhrases") !== "0";  // outline each phrase in Normal (default on)
 
 function syllables(w) {
   const acr = w.replace(/[^A-Za-z]/g, "");
@@ -408,8 +430,11 @@ function wordDur(tok) {  // in beats
   return Math.min(Math.max(WORD.k * r, WORD.min), WORD.max);
 }
 
+const unclosed = token => token.replace(/["'”’»)\]*_]+$/, "");  // look through closing quotes/brackets: end." still ends a sentence
+const endsSentence = token => /[.!?…]$/.test(unclosed(token));  // the same test as the stop/ellipsis pauses below
+
 function pauseAfter(token, space) {
-  const t = token.replace(/["'”’»)\]*_]+$/, "");  // look through closing quotes/brackets: end." still ends a sentence
+  const t = unclosed(token);
   let p = 0;
   if (/(\.\.\.|…)$/.test(t)) p = PAUSE.ellipsis;
   else if (/[.!?]$/.test(t)) p = PAUSE.stop;
@@ -422,18 +447,30 @@ function pauseAfter(token, space) {
   return p;
 }
 
+/* Phrases: every word goes into a <span class="ph"> that ends after a word ending a sentence (. ! ? …, through closing
+   quotes) or before a blank line, so a phrase never spans a paragraph break. The whitespace between the words of one
+   phrase is inside it, the whitespace after it outside. Commas and semicolons do not split. */
+let phrases = [];          // [{el, last}]: last = index of its last word
 function buildWords(src) {
   text.textContent = "";
-  words = [];
+  words = []; phrases = [];
   const parts = src.split(/(\s+)/);
+  let ph = null;
   for (let k = 0; k < parts.length; k++) {
     const tok = parts[k];
     if (!tok) continue;
-    if (/^\s+$/.test(tok)) { text.appendChild(document.createTextNode(tok)); continue; }
+    if (/^\s+$/.test(tok)) { (ph || text).appendChild(document.createTextNode(tok)); continue; }
+    if (!ph) {
+      ph = document.createElement("span"); ph.className = "ph p" + (phrases.length % 3);
+      text.appendChild(ph); phrases.push({ el: ph, last: words.length });
+    }
     const el = document.createElement("span");
     el.className = "w"; el.append(...punctuated(tok)); el.dataset.i = words.length;
-    text.appendChild(el);
-    words.push({ el, dur: wordDur(tok), pause: pauseAfter(tok, parts[k + 1] || "") });
+    ph.appendChild(el);
+    const space = parts[k + 1] || "";
+    words.push({ el, dur: wordDur(tok), pause: pauseAfter(tok, space) });
+    phrases[phrases.length - 1].last = words.length - 1;
+    if (endsSentence(tok) || (space.match(/\n/g) || []).length >= 2 || !parts[k + 2]) ph = null;
   }
   wi = 0; wt = 0; lastTop = null;
   paint();
@@ -480,6 +517,7 @@ function paint() {
     w.el.classList.toggle("done", started && i < wi);
     w.el.classList.toggle("now", started && i === wi);
   });
+  for (const p of phrases) p.el.classList.toggle("done", started && p.last < wi);
   const cur = words[wi];
   if (mode !== "normal") paintFocus();
   setFill();
@@ -498,9 +536,30 @@ function punctParts(word) {  // trailing punctuation, looking through closing qu
 }
 
 
+/* Conjunctions, shown in italics (the joints of a sentence). Matched case-insensitively on the word alone, looking
+   through punctuation or quotes around it ("and," "(but"). Left out on purpose: "that" (mostly a pronoun or
+   determiner, and very frequent, so it would italicize half the script) and "for" (mostly a preposition). "as", "so",
+   "yet", "once", "since", "after", "before" are kept although they can be adverbs or prepositions. */
+const CONJUNCTIONS = new Set((
+  "and or but nor yet so because although though while whereas if unless until since when whenever whether than as once " +
+  "after before both either neither " +  // English
+  "y e o u pero sino porque aunque si que ni pues cuando mientras"  // Spanish
+).split(" "));
+let italics = localStorage.getItem("teleprompterItalics") !== "0";  // on unless switched off
+
+function conjParts(body) {  // [before, word, after] when the token is a conjunction ("(but" -> ["(", "but", ""]), else null
+  const m = body.match(/^([^\p{L}\p{N}]*)(\p{L}+)([^\p{L}\p{N}]*)$/u);
+  return m && CONJUNCTIONS.has(m[2].toLowerCase()) ? [m[1], m[2], m[3]] : null;
+}
+
 function punctuated(word) {  // focus mode: the word with its trailing punctuation big and coloured
   const { body, tail } = punctParts(word);
-  const out = [body];
+  const cj = conjParts(body);
+  let out = [body];
+  if (cj) {  // only the word itself gets .cj (italic when body.italics): the punctuation around it stays upright
+    const i = document.createElement("span"); i.className = "cj"; i.textContent = cj[1];
+    out = [cj[0], i, cj[2]].filter(x => x !== "");
+  }
   for (const { ch, cls } of tail) {
     if (!cls) { out.push(ch); continue; }
     const s = document.createElement("span"); s.className = cls; s.textContent = ch; out.push(s);
@@ -654,6 +713,21 @@ function setCont(on) {
   $("cont").classList.toggle("on", on);
 }
 
+function setPhrases(on) {  // no layout change (padding and margin cancel out), so nothing to re-fit
+  phraseBoxes = on;
+  localStorage.setItem("teleprompterPhrases", on ? "1" : "0");
+  $("phr").classList.toggle("on", on);
+  text.classList.toggle("phrases", on);
+}
+
+function setItalics(on) {  // italic can change widths: the fit (Normal) and the slot width (Focus, Page) are measured again
+  italics = on;
+  localStorage.setItem("teleprompterItalics", on ? "1" : "0");
+  document.body.classList.toggle("italics", on);
+  $("ital").classList.toggle("on", on);
+  layout(); paint();
+}
+
 function go(d) {
   const n = Math.min(Math.max(idx + d, 0), rows.length - 1);
   if (n !== idx) { idx = n; show(); }
@@ -711,6 +785,8 @@ $("reset").onclick = resetPlayback;
 $("slower").onclick = () => setWpm(wpm - 10);
 $("faster").onclick = () => setWpm(wpm + 10);
 $("cont").onclick = () => setCont(!cont);
+$("phr").onclick = () => setPhrases(!phraseBoxes);
+$("ital").onclick = () => setItalics(!italics);
 $("cd").onchange = e => setCountdown(Number(e.target.value));
 setCountdown(cdSecs);
 text.addEventListener("click", e => {  // click a word: play from there
@@ -726,7 +802,8 @@ $("focus").addEventListener("click", e => {  // the current word plays/pauses, a
   const i = Number(s.dataset.i);
   if (i === wi) togglePlay(); else if (words[i]) requestPlay(i);
 });
-setWpm(wpm); setCont(cont); applyMode(); applyFont();
+setWpm(wpm); setCont(cont); setPhrases(phraseBoxes); applyMode(); applyFont();
+document.body.classList.toggle("italics", italics); $("ital").classList.toggle("on", italics);
 $("font").onchange = e => setFont(e.target.value);
 function toggleFull() {
   if (document.fullscreenElement) document.exitFullscreen();
@@ -750,6 +827,7 @@ document.addEventListener("keydown", e => {
   else if (k === "m" || k === "M") setMode(MODES[(MODES.indexOf(mode) + 1) % MODES.length]);
   else if (k === "p" || k === "P") togglePlay();
   else if (k === "w" || k === "W") setCtx(ctxN >= 5 ? 0 : ctxN + 1);
+  else if (k === "i" || k === "I") setItalics(!italics);
   else if (k === "o" || k === "O") { const ks = ["auto", ...Object.keys(FONTS)]; setFont(ks[(ks.indexOf(font) + 1) % ks.length]); }
   else if (k === "r" || k === "R") requestPlay(0);
   else if (k === "t" || k === "T") setCountdown(CD_CHOICES[(CD_CHOICES.indexOf(cdSecs) + 1) % CD_CHOICES.length]);
@@ -757,6 +835,7 @@ document.addEventListener("keydown", e => {
   else if (k === "]" || k === "ArrowUp") setWpm(wpm + 10);
   else if (k === "[" || k === "ArrowDown") setWpm(wpm - 10);
   else if (k === "c" || k === "C") setCont(!cont);
+  else if (k === "h" || k === "H") setPhrases(!phraseBoxes);
   else return;
   e.preventDefault();
 });
