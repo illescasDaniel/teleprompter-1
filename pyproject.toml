@@ -1,6 +1,6 @@
 [project]
 name = "teleprompter-1"
-version = "0.3.1"
+version = "0.4.0"
 readme = "README.md"
 license = "MIT AND OFL-1.1"
 license-files = ["LICENSE", "teleprompter_1/static/fonts/OFL*.txt"]

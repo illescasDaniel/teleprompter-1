@@ -23,7 +23,7 @@ updates in place. No dependencies beyond Python.
 <p align="center"><img src="assets/how-it-works.svg" alt="Source (file or your own class) → teleprompter-1 server → any browser on the local network, which polls for edits"></p>
 
 Text version: a **source** turns your script into rows → the **teleprompter-1** server (Python standard library only)
-serves the page, its fonts and `/api/script` → **any browser** on the network shows one row per screen and polls every
+serves the page, its fonts and `/api/script` → **any browser** on the network shows one row at a time and polls every
 2 seconds, so a saved edit shows up where you are.
 
 ## Quick start
@@ -73,15 +73,17 @@ in [examples/sqlite_source.py](examples/sqlite_source.py), and the row format is
 
 <p align="center"><img src="assets/focus.png" width="720" alt="Focus mode: three equal monospaced slots, 'war,' with a big orange comma, the current word 'testing' filling up in a gold box, and 'whether'"></p>
 
+- **Scroll** (the default): big text that rolls up slowly as you read, like a TV teleprompter. A− / A+ change the
+  size, and it is remembered.
 - **Normal**: the whole row, sized to fit the screen (or your own size with A− / A+).
 - **Focus**: the current word in the middle and ±N words around it, in equal slots (monospaced by default), so
   nothing moves.
 - **Page**: groups of 2N+1 words that stay put while the highlight moves.
 
-The font selector (or **O**) switches between Auto (Atkinson Hyperlegible in Normal, its monospaced version in
+The font selector (or **O**) switches between Auto (Atkinson Hyperlegible in Scroll and Normal, its monospaced version in
 Focus and Page), Atkinson, Atkinson Mono and [OpenDyslexic](https://opendyslexic.org), in every mode.
 
-In Normal, each sentence is outlined in its own colour, so you see where it starts and ends and how many there are,
+In Scroll and Normal, each sentence is outlined in its own colour, so you see where it starts and ends and how many there are,
 and conjunctions (and, but, because, y, pero…) are in italics; the **H** and **I** keys turn them off. Punctuation is
 big and coloured so the pauses stand out: commas orange, `;` and `:` blue, sentence ends red. On an HDR screen those
 colours are brighter than white. Speed, mode, countdown and the other settings are saved in the

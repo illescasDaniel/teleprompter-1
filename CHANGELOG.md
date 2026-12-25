@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.4.0] - 2026-12-25
+
+- New Scroll mode, now the default: big text that rolls up slowly at reading pace, like a TV teleprompter, keeping the
+  line being read a little above the middle of the screen. A− / A+ change its size, which is remembered in the browser.
+  A mode already chosen in a browser is kept; M or the mode selector switches.
+- Phones and small windows: the control bar wraps to fit the screen (it ran off the right edge), with previous, Play and
+  next on the first row.
+
 ## [0.3.1] - 2026-12-19
 
 - OpenDyslexic: the text now uses its Bold face (the regular one looked thin); auto-fit and line height measure with it.

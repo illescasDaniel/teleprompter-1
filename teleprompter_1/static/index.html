@@ -35,6 +35,7 @@
   header .tag { margin-left: auto; font-size: .9rem; text-transform: uppercase; letter-spacing: .08em; }
   #stage { flex: 1; min-height: 0; overflow: hidden; padding: 1.2vh 3.5vw; }
   #stage.manual { overflow-y: auto; }
+  body.scroll #stage { scrollbar-width: none; }  /* Scroll moves by itself; the wheel and touch still work */
   #text {
     margin: 0; font-weight: var(--read-weight, 500); line-height: 1.32; letter-spacing: .005em;
     white-space: pre-wrap; overflow-wrap: normal; hyphens: none;
@@ -61,7 +62,22 @@
   #err { color: #8a2a12; font-size: .95rem; }
   @media (max-width: 900px) { button.arrow { padding: .3rem 1rem; } }
   nav .mid { flex: 1; flex-wrap: wrap; justify-content: center; row-gap: .35rem; }
+  nav .mid { min-width: 0; }
   .group { display: flex; align-items: center; gap: .35rem; }
+  .group.wrap { flex-wrap: wrap; justify-content: center; }
+  @media (max-width: 900px) {  /* smaller controls, so they take fewer rows from the text */
+    nav { padding-left: .5rem; padding-right: .5rem; }
+    nav button:not(.arrow), nav select { font-size: .95rem; padding: .35rem .6rem; }
+    nav #size, nav #wpm, nav #clock { font-size: .95rem; min-width: 5em; text-align: center; }
+  }
+  @media (max-width: 600px) {  /* phone: previous, Play and next on the first row, the rest wraps below */
+    nav { flex-wrap: wrap; justify-content: center; gap: .35rem; }
+    nav .mid, nav .group.wrap { display: contents; }
+    nav button.arrow, nav #play { order: -1; }
+    nav button.arrow { padding: .3rem 1.6rem; }
+    nav #play { flex: 1; font-size: 1.1rem; }
+    nav #err:empty { display: none; }
+  }
   #play { min-width: 5.4em; }
   #play.on, #cont.on, #phr.on { background: var(--ink); color: var(--bg); }
   body.focus #phr { display: none; }
@@ -76,7 +92,7 @@
     color: var(--ink); background: linear-gradient(to top, #ffd65a var(--fill, 0%), #fff6d6 var(--fill, 0%));
     box-shadow: 0 0 0 .08em #c99a1e;
   }
-  /* phrase outlines (Normal, toggle with H): each sentence is wrapped in .ph and drawn with an inset box-shadow (inside
+  /* phrase outlines (Scroll and Normal, toggle with H): each sentence is wrapped in .ph and drawn with an inset box-shadow (inside
      the line box, so it never touches the line above or below); box-decoration-break: clone gives a box on every line
      fragment. Side padding keeps the first and last letters off the outline, and an equal negative margin cancels it, so
      the box reaches into the gutter and the spaces between phrases and the auto-fit size and line breaks do not change.
@@ -168,22 +184,25 @@
 <nav>
   <button class="arrow" id="prev" title="Previous row (←, PageUp)" aria-label="Previous row">&#9664;</button>
   <div class="mid">
+    <span class="group">
     <button id="smaller" title="Smaller text (−)" aria-label="Smaller text">A−</button>
     <span id="size"></span>
     <button id="bigger" title="Bigger text (+)" aria-label="Bigger text">A+</button>
+    </span>
     <button id="fit" title="Largest size that fits the screen (0)">Fit</button>
-    <select id="mode" title="Normal: the whole row. Focus: the current word in the middle, ±N around it. Page: groups of words that stay put while the highlight moves (M)" aria-label="Reading mode">
+    <select id="mode" title="Scroll: big text that rolls up as you read, like a TV teleprompter. Normal: the whole row on one screen. Focus: the current word in the middle, ±N around it. Page: groups of words that stay put while the highlight moves (M)" aria-label="Reading mode">
+      <option value="scroll">Scroll</option>
       <option value="normal">Normal</option>
       <option value="focus">Focus</option>
       <option value="page">Page</option>
     </select>
-    <select id="font" title="Font. Auto: Atkinson Hyperlegible in Normal, its monospaced version in Focus and Page (O)" aria-label="Font">
+    <select id="font" title="Font. Auto: Atkinson Hyperlegible in Scroll and Normal, its monospaced version in Focus and Page (O)" aria-label="Font">
       <option value="auto">Auto font</option>
       <option value="atkinson">Atkinson</option>
       <option value="mono">Atkinson Mono</option>
       <option value="dyslexic">OpenDyslexic</option>
     </select>
-    <button id="phr" title="Outline each phrase (sentence) in Normal mode, in alternating colours, to see where each starts and ends (H)">Phrases</button>
+    <button id="phr" title="Outline each phrase (sentence) in Scroll and Normal, in alternating colours, to see where each starts and ends (H)">Phrases</button>
     <button id="ital" title="Conjunctions (and, but, because, y, pero…) in italics, to see the joints of a sentence (I)">Italics</button>
     <select id="ctx" title="Focus: words before and after the current one. Page: words per page (W)" aria-label="Words shown">
       <option value="0">±0 words</option>
@@ -194,7 +213,7 @@
       <option value="5">±5 words</option>
     </select>
     <button id="full" title="Full screen (F)">Full screen</button>
-    <span class="group">
+    <span class="group wrap">
       <button id="play" title="Play / pause the word highlight (P). Click a word to start from it.">&#9654; Play</button>
       <select id="cd" title="Countdown before Play starts (T cycles)" aria-label="Countdown before playback">
         <option value="0">No countdown</option>
@@ -206,9 +225,11 @@
         <option value="30">30 s</option>
       </select>
       <button id="reset"title="Reset: stop and go back to the first word of this row; Play starts from there (Esc)">&#8634; Reset</button>
+      <span class="group">
       <button id="slower" title="Slower ([ or ↓)" aria-label="Slower">−</button>
       <span id="wpm"></span>
       <button id="faster" title="Faster (] or ↑)" aria-label="Faster">+</button>
+      </span>
       <button id="cont" title="When a row ends, keep playing the next one (C)">Continue</button>
       <span id="clock"></span>
     </span>
@@ -244,13 +265,15 @@ function fit() {
   return lo;
 }
 
-const MODES = ["normal", "focus", "page"];
-let mode = MODES.includes(localStorage.getItem("teleprompterMode")) ? localStorage.getItem("teleprompterMode") : "normal";
+const MODES = ["scroll", "normal", "focus", "page"];
+let mode = MODES.includes(localStorage.getItem("teleprompterMode")) ? localStorage.getItem("teleprompterMode") : "scroll";
+const slotMode = () => mode === "focus" || mode === "page";  // the slot view; Scroll and Normal show the text itself
+let scrollSize = Number(localStorage.getItem("teleprompterScrollSize")) || 0;  // A-/A+ in Scroll, px; 0 = the default for the screen
 let focusScale = Number(localStorage.getItem("teleprompterFocusScale")) || 1;  // A-/A+ in focus mode
 let ctxN = Math.min(Math.max(parseInt(localStorage.getItem("teleprompterContext") ?? "1") || 0, 0), 5);  // focus: words each side
 const measureCtx =document.createElement("canvas").getContext("2d");
 
-/* Fonts: Auto = Atkinson Hyperlegible Next in Normal and Atkinson Hyperlegible Mono in Focus/Page; any other choice
+/* Fonts: Auto = Atkinson Hyperlegible Next in Scroll and Normal and Atkinson Hyperlegible Mono in Focus/Page; any other choice
    is used in every mode (Focus/Page measure the words, so a proportional font works there too) */
 const FONTS = {
   atkinson: '"Atkinson Hyperlegible Next", system-ui, sans-serif',
@@ -314,9 +337,12 @@ function layoutFocus() {
 }
 
 function applyMode() {  // Focus and Page share the slot view (body.focus); the ±N selector reads as words per page in Page
-  document.body.classList.toggle("focus", mode !== "normal");
+  document.body.classList.toggle("focus", slotMode());
+  document.body.classList.toggle("scroll", mode === "scroll");
   document.body.classList.toggle("page", mode === "page");
   $("mode").value = mode;
+  $("fit").textContent = mode === "scroll" ? "Default size" : "Fit";
+  $("fit").title = mode === "scroll" ? "Back to the default big size (0)" : "Largest size that fits the screen (0)";
   for (const o of $("ctx").options) {
     const n = Number(o.value);
     o.textContent = mode === "page" ? `${2 * n + 1} per page` : `±${n} word${n === 1 ? "" : "s"}`;
@@ -324,13 +350,14 @@ function applyMode() {  // Focus and Page share the slot view (body.focus); the 
 }
 
 function setMode(m) {
-  mode = MODES.includes(m) ? m : "normal";
+  mode = MODES.includes(m) ? m : MODES[0];
+  clearInterval(glideTimer); lastTop = null;
   localStorage.setItem("teleprompterMode", mode);
   applyMode();
   layout(); paint();
 }
 
-/* Normal mode's big punctuation has line-height 0, so on the first line a tall mark ("?", "!", ":") pokes above the
+/* The big punctuation of Scroll and Normal has line-height 0, so on the first line a tall mark ("?", "!", ":") pokes above the
    text and on the last line a comma can hang below it, where the stage clips them. punctOverhang() measures the ink
    of each mark (canvas metrics, from its baseline) past the text box, padding included, in em; layout() adds that
    to the padding and fits again until it covers them (the wrapping, so the first and last lines, can change). */
@@ -364,21 +391,68 @@ function lineHeightFor(family) {
   return lh;
 }
 
+/* ---------- Scroll mode: big text that rolls up at reading pace, like a TV teleprompter ----------
+   The line being read is kept near READ_LINE of the stage's height. The position follows the playback time, not the
+   words: over the time a line takes to say, the text moves up one line, so it rolls steadily instead of jumping at each
+   line, and SCROLL_EASE (s) smooths the change of speed between lines and the way to a clicked word. The top and the
+   bottom of the row limit it, so the first lines, or a row that fits the screen, do not move. */
+const READ_LINE = 0.4, SCROLL_EASE = 0.35;
+let lines = [];                   // [{first, last, y}]: word indexes, and the line's centre in px from the top of the text
+let scrollPos = 0, scrollTs = 0;  // exact position (scrollTop may be rounded) and when it was last moved
+
+function defaultScrollSize() {  // big: about 5 lines on a wide screen, 4 or 5 words a line on a phone
+  return Math.round(Math.min(Math.max(Math.min(stage.clientWidth / 9, stage.clientHeight / 7), 36), 240));
+}
+
+function measureLines() {
+  lines = [];
+  words.forEach((w, i) => {
+    const y = w.el.offsetTop + w.el.getClientRects()[0].height / 2, l = lines[lines.length - 1];
+    if (l && Math.abs(y - l.y) < current / 2) l.last = i; else lines.push({ first: i, last: i, y });
+  });
+}
+
+function scrollTarget() {
+  const n = lines.findIndex(l => wi <= l.last), l = lines[n];
+  if (!l) return 0;
+  const half = current * parseFloat(text.style.lineHeight) / 2;
+  const top = n > 0 ? (lines[n - 1].y + l.y) / 2 : l.y - half;
+  const bottom = n < lines.length - 1 ? (l.y + lines[n + 1].y) / 2 : l.y + half;
+  let done = Math.min(wt, span(words[wi])), all = 0;
+  for (let i = l.first; i <= l.last; i++) { all += span(words[i]); if (i < wi) done += span(words[i]); }
+  const y = top + (bottom - top) * done / all - stage.clientHeight * READ_LINE;
+  return Math.max(0, Math.min(y, stage.scrollHeight - stage.clientHeight));
+}
+
+function scrollStep() {  // one frame of playback
+  const ts = performance.now(), dt = (ts - scrollTs) / 1000;
+  scrollTs = ts;
+  if (Math.abs(stage.scrollTop - scrollPos) > 1.5) scrollPos = stage.scrollTop;  // moved by hand or by a new row
+  scrollPos += (scrollTarget() - scrollPos) * (1 - Math.exp(-dt / SCROLL_EASE));
+  stage.scrollTop = scrollPos;
+}
+
 function layout() {
-  if (mode !== "normal") return layoutFocus();
+  if (slotMode()) return layoutFocus();
+  const scroll = mode === "scroll", size = scroll ? scrollSize || defaultScrollSize() : manual;
+  const isAuto = scroll ? !scrollSize : !manual;
   text.style.lineHeight = lineHeightFor(getComputedStyle(text).fontFamily);
-  stage.classList.toggle("manual", !!manual);
-  $("fit").classList.toggle("on", !manual);
+  stage.classList.toggle("manual", !!size);
+  $("fit").classList.toggle("on", isAuto);
   let pad = [0, 0];
   for (let k = 0; k < 4; k++) {
     text.style.padding = `${pad[0]}em 0 ${pad[1]}em`;
-    current = manual || fit();
+    current = size || fit();
     text.style.fontSize = current + "px";
     const [up, down] = punctOverhang();
     if (up <= 0.005 && down <= 0.005) break;
     pad = [pad[0] + Math.max(up, 0) + 0.03, pad[1] + Math.max(down, 0) + 0.03];
   }
-  $("size").textContent = (manual ? "" : "Auto · ") + current + " px";
+  $("size").textContent = (isAuto && !scroll ? "Auto · " : "") + current + " px";
+  if (scroll) {
+    measureLines();
+    if (playing || wi > 0 || wt > 0) stage.scrollTop = scrollTarget();  // a new size or screen: stay on the word being read
+  }
 }
 
 function header() {
@@ -420,7 +494,7 @@ let wi = 0, wt = 0;        // current word and beats spent in it
 let playing = false, lastTs = 0, timer = 0, lastTop = null;
 let wpm = Number(localStorage.getItem("teleprompterWpm")) || 180;
 let cont = localStorage.getItem("teleprompterContinue") === "1";
-let phraseBoxes = localStorage.getItem("teleprompterPhrases") !== "0";  // outline each phrase in Normal (default on)
+let phraseBoxes = localStorage.getItem("teleprompterPhrases") !== "0";  // outline each phrase in Scroll and Normal (default on)
 
 function syllables(w) {
   const acr = w.replace(/[^A-Za-z]/g, "");
@@ -519,6 +593,7 @@ let fillRaf = 0;
 function fillLoop() {  // a smooth fill at the screen's frame rate while playing
   if (!playing) { fillRaf = 0; return; }
   wtNow(); setFill();
+  if (mode === "scroll") scrollStep();
   fillRaf = requestAnimationFrame(fillLoop);
 }
 
@@ -531,7 +606,7 @@ function paint() {
   });
   for (const p of phrases) p.el.classList.toggle("done", started && p.last < wi);
   const cur = words[wi];
-  if (mode !== "normal") paintFocus();
+  if (slotMode()) paintFocus();
   setFill();
   if (mode === "normal" && started && cur && manual && cur.el.offsetTop !== lastTop) {  // manual size scrolls: keep the line in view
     lastTop = cur.el.offsetTop;
@@ -646,7 +721,8 @@ function play(from) {
   if (from !== undefined) { wi = from; wt = 0; }
   else if (wi === words.length - 1 && wt >= span(words[wi])) { wi = 0; wt = 0; }  // replay
   if (!playing) {
-    playing = true; lastTs = performance.now(); timer = setTimeout(tick, 30);
+    clearInterval(glideTimer);
+    playing = true; lastTs = scrollTs = performance.now(); timer = setTimeout(tick, 30);
     if (!fillRaf) fillRaf = requestAnimationFrame(fillLoop);
   }
   setPlayButton(); paint();
@@ -695,6 +771,7 @@ function requestPlay(from) {  // user-started playback: with the countdown first
   if (playing || !cdSecs) return play(from);
   cdFrom = from; cdEnd = performance.now() + cdSecs * 1000;
   if (from !== undefined) { wi = from; wt = 0; paint(); }  // show where it will start
+  if (mode === "scroll") glide(scrollTarget());
   $("count").textContent = cdSecs;
   $("count").classList.add("on");
   cdTimer = setTimeout(cdTick, 50);
@@ -709,7 +786,7 @@ function togglePlay() {
 
 function resetPlayback() {  // back to the first word, paused: the next Play starts the row from the top
   stopPlayback(); paint();
-  if (mode === "normal") stage.scrollTop = 0;
+  if (!slotMode()) stage.scrollTop = 0;
 }
 
 function setWpm(v) {
@@ -732,7 +809,7 @@ function setPhrases(on) {  // no layout change (padding and margin cancel out), 
   text.classList.toggle("phrases", on);
 }
 
-function setItalics(on) {  // italic can change widths: the fit (Normal) and the slot width (Focus, Page) are measured again
+function setItalics(on) {  // italic can change widths: the lines (Scroll), the fit (Normal) and the slot width (Focus, Page) are measured again
   italics = on;
   localStorage.setItem("teleprompterItalics", on ? "1" : "0");
   document.body.classList.toggle("italics", on);
@@ -746,7 +823,12 @@ function go(d) {
 }
 
 function setManual(px) {
-  if (mode !== "normal") {  // A-/A+ scale the focus word; Fit goes back to the automatic size
+  if (mode === "scroll") {
+    scrollSize = px ? Math.min(Math.max(Math.round(px), 12), 640) : 0;
+    if (scrollSize) localStorage.setItem("teleprompterScrollSize", scrollSize); else localStorage.removeItem("teleprompterScrollSize");
+    return layout();
+  }
+  if (slotMode()) {  // A-/A+ scale the focus word; Fit goes back to the automatic size
     focusScale = px ? Math.min(Math.max(focusScale * px / current, 0.3), 3) : 1;
     localStorage.setItem("teleprompterFocusScale", focusScale);
     return layout();
